@@ -168,6 +168,7 @@
     if(receipt.error){status.className='needs-relink';const note=document.createElement('small');note.textContent=receipt.error;status.append(note);}row.append(title,status);body.append(row);
    }
    const foot=document.createElement('div');foot.className='receipt-day-foot';const count=document.createElement('span');count.textContent='已显示 '+items.length+' / '+result.total+' 条 · 接收日期与拍摄日期可能不同';foot.append(count);
+   const report=document.createElement('button');report.type='button';report.className='text-btn';report.textContent='核对报告';report.onclick=()=>{queueDialog.close();document.dispatchEvent(new CustomEvent('photodock:report',{detail:{scope:{scope:'receipt_day',day},opener:queue}}));};foot.append(report);
    if(result.next){const more=document.createElement('button');more.type='button';more.className='text-btn';more.textContent='加载更多';more.onclick=()=>loadDay(day,true);foot.append(more);}body.append(foot);
   }catch(error){
    if(epoch!==dayEpoch||dayRequests.get(day)!==ticket||!queueDialog.open)return;

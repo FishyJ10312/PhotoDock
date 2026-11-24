@@ -28,6 +28,7 @@ import named_drafts
 from asset_relink import RelinkService
 from native_picker import NativeFolderPicker
 from receipt_history import day_groups, receipt_page
+import batch_report
 from xmp_sync import XmpSyncService
 from xmp_auto import AutoXmpService
 from desktop_runtime import DataRootLease, DesktopRuntime
@@ -61,6 +62,7 @@ def lan_addresses():
 def make_server(lib, receiver, port, *, desktop_control=False):
     token = secrets.token_urlsafe(32)
     imports = ImportService(lib)
+    verifier = batch_report.BatchVerifier(lib, lambda *a, **k: imports.card_runner(*a, **k))
     relink = RelinkService(lib)
     xmp_sync = XmpSyncService(lib)
     xmp_auto = AutoXmpService(lib,xmp_sync)
@@ -126,7 +128,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             if path == '/':
                 html = (BASE / 'web/index.html').read_text().replace('__TOKEN__', token).replace('__DESIGN__', lib.config.get('design_preview', '') if lib.config.get('design_preview') in ('a','b','c') else '')
                 self.send(html.encode(), content_type='text/html; charset=utf-8')
-            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css'):
+            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/batch_report.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css'):
                 self.file(BASE / 'web' / path[1:])
             elif path == '/api/xmp-sync/status':
                 try:self.send(xmp_sync.status({'id':parse_qs(url.query).get('id',[''])[0]}))
@@ -304,7 +306,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                     received_complete = True
                     rid = lib.enqueue(temp, name, '本地导入')
                     self.send({'id': rid}); return
-                limit = 1024 * 1024 if url.path in ('/api/compose', '/api/brush-tracks', '/api/studio-draft/save', '/api/drafts/create', '/api/drafts/save', '/api/assets/relink/scan', '/api/assets/relink/apply') else 64 * 1024
+                limit = 1024 * 1024 if url.path in ('/api/compose', '/api/brush-tracks', '/api/studio-draft/save', '/api/drafts/create', '/api/drafts/save', '/api/assets/relink/scan', '/api/assets/relink/apply') else 8 * 1024 * 1024 if url.path in ('/api/reports/summary', '/api/reports/export') else 64 * 1024
                 if size > limit or size < 0:
                     raise ValueError('请求过大')
                 body = json.loads(self.rfile.read(size) or b'{}')
@@ -430,6 +432,18 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                     self.send(imports.start(body))
                 elif url.path == '/api/imports/control':
                     self.send(imports.control(body))
+                elif url.path == '/api/reports/summary':
+                    self.send(batch_report.preview(lib, body))
+                elif url.path == '/api/reports/export':
+                    content, mime, name = batch_report.export(lib, body)
+                    self.send(content, content_type=mime,
+                              headers={'Content-Disposition': 'attachment; filename="' + name + '"'})
+                elif url.path == '/api/reports/verify/start':
+                    self.send(verifier.start(body))
+                elif url.path == '/api/reports/verify/status':
+                    self.send(verifier.status(body))
+                elif url.path == '/api/reports/verify/cancel':
+                    self.send(verifier.cancel(body))
                 elif url.path == '/api/retry':
                     lib.retry(); self.send({'ok': True})
                 elif url.path == '/api/brush-tracks':
@@ -464,12 +478,14 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             xmp_auto.close()
             xmp_sync.close()
             relink.close()
+            verifier.close()
             imports.close()
             if composer is not None: composer.tracker.close()
             super().server_close()
     server = LocalServer(('127.0.0.1', port), Handler)
     server.daemon_threads = True
     server.imports = imports
+    server.verifier = verifier
     server.relink = relink
     server.xmp_sync = xmp_sync
     server.xmp_auto = xmp_auto

@@ -71,7 +71,9 @@ PhotoDock 是本地优先的摄影工作台：
 - XMP：只配同目录唯一支持的专有RAW，DNG的外置XMP、FTP/SDK外置配对不在当前范围。复制原样、不覆盖已编辑不同内容。NAS 首次建相邻旁车+同级 .photodock-xmp-versions 历史文件（资产ID+完整XMP SHA）；更新另存，不能称NAS相邻版已同步。用户可明确取历史版恢复同名 XMP。每次核对旁车；新XMP、RAW版本变化或24h重新核对两份RAW完整SHA。确认目标RAW损坏撤销备份成功。每批最多10个RAW，外部LR改写靠轮询，PhotoDock实际评级写入唤醒；不作双向同步。
 - 打开文件详情、列表/统计仅查数据库，不阻塞式探测 NAS 或读整张照片。长期校验放后端有界任务，支持停止/重试。所有测试使用隔离数据。
 
-## 5. 下一项开发：拍摄批次核对报告导出（P0，尚未开始）
+## 5. 拍摄批次核对报告导出（P0，已实现首版，见 batch_report.py / web/batch_report.js / tests/test_batch_report.py）
+
+2026-11-24 首版：入口在收件箱“接收日期”展开底部、导入任务“导入文件记录”对话框、照片库批量勾选面板；接口 /api/reports/summary、/export、/verify/{start,status,cancel}。生成夹具回归 19 项；Linux 云端隔离库端到端（上传→报告→重新核验→下载 CSV/JSON，1280/768/390px 无横溢），5,000 行 CSV 生成 0.34s。尚未在 macOS 真机、真实 NAS、真实大卡上验收；报告生成时持有库锁（20,000 行上限约 1–2s）。剩余：真机 A7M5 批次和源清单对账实测、超大批次分页导出、多语言表头。原始任务说明如下。
 
 摄影师完成活动后需要一份可证明「哪些收到、哪些备份、哪些需重试」的交付清单。沿用 receipt_history.py、import_ledger.py、asset_catalog.py、xmp_backup.py 和 packaging/verify_capture_batch.py。
 
