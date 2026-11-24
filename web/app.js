@@ -251,7 +251,7 @@
 const $ = (s) => document.querySelector(s);
 let token = $('meta[name="photodock-token"]').content;
 let sessionRenewal=null;
-let state = null, libraryBrowser = null, recentAssets = [], view = 'inbox', selected = [], roi = null, canvasImage = null, dragStart = null, dragPointerId = null, canvasLoadEpoch = 0, canvasMainId = null, canvasLoadingId = null, canvasLoadError = false, serviceOnline = false, composeSubmitting = false, composeSyncPending = false, lastPreviewRequest = null, selectedNames = new Map(), brushEditor = null, brushWasEnabled = false, reviewViewer = null, draftManager = null, reviewFromLibrary = false, reviewRatingsChanged = false, batchRatings = null, autoXmp = null;
+let state = null, pageVersion = (typeof document!=='undefined'&&document.querySelector?.('meta[name="photodock-version"]')?.content)||null, libraryBrowser = null, recentAssets = [], view = 'inbox', selected = [], roi = null, canvasImage = null, dragStart = null, dragPointerId = null, canvasLoadEpoch = 0, canvasMainId = null, canvasLoadingId = null, canvasLoadError = false, serviceOnline = false, composeSubmitting = false, composeSyncPending = false, lastPreviewRequest = null, selectedNames = new Map(), brushEditor = null, brushWasEnabled = false, reviewViewer = null, draftManager = null, reviewFromLibrary = false, reviewRatingsChanged = false, batchRatings = null, autoXmp = null;
 let lastAssets = '', lastJobs = '', credentials = null, toastTimer;
 const comparison = new PhotoDockCompare.ComparisonViewer($('#compare-dialog'));
 const jobHistory = new PhotoDockJobs.JobHistory($('#job-history-dialog'),jobs=>renderJobList(jobs,$('#history-jobs'),'暂无处理记录。'));
@@ -560,7 +560,7 @@ function previewDraftFeedback(){
 // One readiness rule drives both buttons and the final submission check.
 function composeProblem(){
  if(!state||!serviceOnline)return '正在等待本地服务连接，请稍候。';
- if(state.version!=='0.4.62')return '请关闭旧启动窗口并重启 v0.4.62，然后刷新页面。';
+ if(pageVersion&&state.version!==pageVersion)return '本地服务版本 v'+state.version+' 与页面不一致，请重启 PhotoDock 后刷新页面。';
  if(!state.imaging)return '图像处理依赖尚未安装，请先完成安装。';
  if(composeSubmitting)return '正在提交，请稍候。';
  if(composeSyncPending)return '正在确认处理任务状态，请稍候。';

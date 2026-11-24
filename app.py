@@ -126,7 +126,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             url = urlparse(self.path)
             path = url.path
             if path == '/':
-                html = (BASE / 'web/index.html').read_text().replace('__TOKEN__', token).replace('__DESIGN__', lib.config.get('design_preview', '') if lib.config.get('design_preview') in ('a','b','c') else '')
+                html = (BASE / 'web/index.html').read_text().replace('__TOKEN__', token).replace('__VERSION__', APP_VERSION)
                 self.send(html.encode(), content_type='text/html; charset=utf-8')
             elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/batch_report.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css'):
                 self.file(BASE / 'web' / path[1:])
@@ -136,8 +136,6 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             elif path == '/api/assets/relink/status':
                 try:self.send(relink.status({'id':parse_qs(url.query).get('id',[''])[0]}))
                 except ValueError as error:self.send({'error':str(error)},400)
-            elif path == '/demo-sources.json' and lib.config.get('design_preview') in ('a','b','c'):
-                self.file(lib.root.parent/'public-photos'/'sources.json','application/json; charset=utf-8')
             elif path == '/api/state':
                 cfg = {k: v for k, v in lib.config.items() if k != 'password'}
                 from xmp_backup import summary as xmp_backup_summary
@@ -356,8 +354,6 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                         request.update(name=body.get('name'), identity=body.get('identity'))
                     try:
                         result=lib._storage_process(request,5)
-                        if target=='relink' and lib.config.get('design_preview') in ('a','b','c'):
-                            result['favorites'].insert(0,{'name':'演示：已移动原片','path':str(lib.root/'Relocated originals')})
                         self.send(result)
                     except subprocess.TimeoutExpired:
                         if creating:
