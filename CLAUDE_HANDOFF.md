@@ -57,7 +57,7 @@ PhotoDock 是本地优先的摄影工作台：
 | xmp_auto.py, xmp_sync.py, xmp_sidecar.py | 自动保存队列、同步核对、保留XML其他字节、失败重试 |
 | imaging.py, stacking.py, pixels.py, composition_control.py, export_bundle.py | 合成任务、时间融合、色彩、取消、配方、输出 |
 | perspective_alignment.py, camera_perspective.py, alignment_geometry.py, native_alignment.py, seam_repair.py, detail_fusion.py | 相机几何、透视、边界、细节 |
-| people_mask.py, person_worker.py, people_motion.py, person_context.py, small_people.py, rider_guard.py, attached_shadows.py, brush_mask.py, brush_tracking.py, deghost.py, clean_background.py, evidence_review.py | 人物分割、跨帧、手工控制、背景可见性、阴影与清除 |
+| people_mask.py, person_worker.py, people_motion.py, person_context.py, small_people.py, rider_guard.py, attached_shadows.py, brush_mask.py, brush_tracking.py, deghost.py, clean_background.py（证据复核研究模块已移到 research/evidence_review.py，不进运行时） | 人物分割、跨帧、手工控制、背景可见性、阴影与清除 |
 | sony_sdk.py, sdk/sony_readonly.mm, sdk/build_helper.py | 自有只读适配源码；私有厂家 SDK 二进制、头文件包、授权材料不随协作库 |
 | desktop/PhotoDockApp.swift, desktop_runtime.py, native/FolderPicker.swift | 菜单栏/后台、正常启退、登录开关、Finder选择/新建目录 |
 | web/ | B视觉、公共下拉、图库/暗房/导入/草稿/画笔；本地 Basecoat/Lucide 原许可 |
@@ -124,7 +124,7 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python app.py --data "$pd_qa_dir" --port 0 -
 
 协作库不传模型权重；涉及真实 PersonMasker 推理及要求模型文件存在的合成回归需要在本机另准备符合 models/person-model.json 与 models/yolox-provenance.json 完整 SHA 的两份权重。原机器已有本地文件，同一台机器可在获得相应许可的前提下仅本地复制，保持 Git 排除，或按 models/README.md 与 qa/export_person_model_v0423.py 的官方来源和固定转换方式准备。新克隆包含生成视频测试夹具和 Swift 文件夹选择器的 plist 模板，运行上述 native 脚本后再测原生选择器。
 
-交接时源代码协作副本的111项核心流程回归、21项原生选择器/视频夹具回归通过；首次无模型完整测试缺原生组件、模型和测试夹具，保留原失败。补齐可共享夹具并在隔离副本本机恢复固定SHA模型后，原失败对应27项复测全部通过（非再次全量963）。具体见协作库根目录 CLEAN_CLONE_VALIDATION.md、BASELINE_SHA256.json、QA_BASELINE_EVIDENCE.json。真实 SDK helper 未随仓库分发，其测试会跳过。
+交接时源代码协作副本的111项核心流程回归、21项原生选择器/视频夹具回归通过；首次无模型完整测试缺原生组件、模型和测试夹具，保留原失败。补齐可共享夹具并在隔离副本本机恢复固定SHA模型后，原失败对应27项复测全部通过（非再次全量963）。具体见协作库 docs/handoff/ 下的 CLEAN_CLONE_VALIDATION.md、BASELINE_SHA256.json、QA_BASELINE_EVIDENCE.json。真实 SDK helper 未随仓库分发，其测试会跳过。
 
 打包读 packaging/BUILD.md、THIRD_PARTY_STATUS.md、RELEASE_MATERIALS.md。新 build 号≥474，按锁定来源准备 CPython/轮子和无FFmpeg OpenCV：
 

@@ -330,6 +330,17 @@ class Library:
         with self.operation('settings'):
             self._settings(changes)
 
+    def regenerate_password(self):
+        """Replace the FTP password; the camera must be given the new one."""
+        with self.operation('settings'), self.lock:
+            cfg = dict(self.config)
+            cfg['password'] = secrets.token_urlsafe(18)
+            atomic_json(self.config_path, cfg)
+            self.config = cfg
+            self.config_revision += 1
+        self.event('FTP 密码已更换；相机需填写新密码后才能继续上传')
+        return cfg['password']
+
     def _settings(self, changes):
         with self.lock:
             cfg = dict(self.config)

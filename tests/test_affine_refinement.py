@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
-sys.path[:0]=[str(ROOT),str(ROOT/'qa')]
+sys.path[:0]=[str(ROOT),str(ROOT/'tests'/'baselines')]
 from stacking import estimate_alignment,validated_affine
 from stacking_baseline_v0419 import estimate_alignment as previous
 from reproduce_long_v04 import scene,endpoint_error
