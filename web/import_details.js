@@ -37,6 +37,8 @@
    this.doc=doc;this.api=api;this.$=selector=>doc.querySelector(selector);this.dialog=this.$('#import-details-dialog');
    this.epoch=0;this.loading=false;this.id=null;this.display=null;this.requested={filter:'all',page:0};
    this.$('#import-details-close').onclick=()=>this.dialog.close();
+   const report=this.$('#import-details-report');
+   if(report)report.onclick=()=>{if(this.id)doc.dispatchEvent(new global.CustomEvent('photodock:report',{detail:{scope:{scope:'import_task',task_id:this.id},opener:report}}));};
    this.$('#import-details-filter').onchange=()=>this.load(this.$('#import-details-filter').value,0);
    this.$('#import-details-refresh').onclick=()=>this.load(this.$('#import-details-filter').value,0);
    this.$('#import-details-retry').onclick=()=>this.load(this.requested.filter,this.requested.page);

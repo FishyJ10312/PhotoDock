@@ -5,6 +5,7 @@
   constructor(doc,api,options){this.doc=doc;this.api=api;this.options=options;this.$=s=>doc.querySelector(s);this.selected=new Map();this.enabled=false;this.busy=false;
    this.$('#batch-toggle').onclick=()=>{if(this.busy)return;this.enabled=!this.enabled;this.options.render();this.paint();};
    this.$('#batch-page').onclick=()=>this.selectPage();this.$('#batch-clear').onclick=()=>{if(!this.busy){this.selected.clear();this.paint();}};
+   const report=this.$('#batch-report');if(report)report.onclick=()=>{if(this.selected.size)doc.dispatchEvent(new doc.defaultView.CustomEvent('photodock:report',{detail:{scope:{scope:'assets',ids:[...this.selected.keys()]},opener:report}}));};
    for(const b of doc.querySelectorAll('[data-batch-rating]'))b.onclick=()=>this.rate(Number(b.dataset.batchRating));
   }
   message(text,error=false){this.$('#batch-status').textContent=text;this.$('#batch-status').classList.toggle('imports-error',error);}
@@ -17,7 +18,7 @@
    const pageIds=new Set(this.options.rows().map(a=>a.id));const here=[...this.selected.keys()].filter(id=>pageIds.has(id)).length;
    this.$('#batch-count').textContent='已勾选 '+this.selected.size+' 个 · 本页 '+here+' 个'+(this.selected.size>here?' · 其他页 '+(this.selected.size-here)+' 个':'');
    if(this.$('#batch-xmp-sync'))this.$('#batch-xmp-sync').disabled=this.busy||!this.selected.size;
-   this.$('#batch-toggle').disabled=this.busy;this.$('#batch-page').disabled=this.busy||!pageIds.size;this.$('#batch-clear').disabled=this.busy||!this.selected.size;
+   this.$('#batch-toggle').disabled=this.busy;this.$('#batch-page').disabled=this.busy||!pageIds.size;this.$('#batch-clear').disabled=this.busy||!this.selected.size;if(this.$('#batch-report'))this.$('#batch-report').disabled=!this.selected.size;
    for(const b of this.doc.querySelectorAll('[data-batch-rating]'))b.disabled=this.busy||!this.selected.size;
    for(const b of this.doc.querySelectorAll('[data-batch-id]')){b.checked=this.selected.has(b.dataset.batchId);b.disabled=this.busy;}
   }

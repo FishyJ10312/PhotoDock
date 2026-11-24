@@ -160,6 +160,8 @@ class Library:
         initialize(self.db)
         from xmp_backup import initialize as initialize_xmp_backups
         initialize_xmp_backups(self.db)
+        from batch_report import initialize as initialize_batch_report
+        initialize_batch_report(self.db)
         self.db.commit()
         self._recover_receipts(recover_completed=True)
         self.pending = queue.Queue()
@@ -365,6 +367,7 @@ class Library:
                     self.execute('INSERT INTO receipts(id,name,stage,source,status,created,metadata) VALUES(?,?,?,?,?,?,?)',
                                  (rid, entry['name'], str(stage), entry['source'], 'queued', entry['created'],
                                   json.dumps(self._import_metadata(entry.get('metadata', {})), ensure_ascii=False)))
+                self._link_receipt(rid, entry['sha'], entry['bytes'])
             except (OSError, ValueError, KeyError, TypeError) as e:
                 self.event('收件恢复未完成：' + journal.name + '：' + str(e), 'error')
 
@@ -423,6 +426,7 @@ class Library:
         sync_directory(path.parent)
         self.execute('INSERT INTO receipts(id,name,stage,source,status,created,metadata) VALUES(?,?,?,?,?,?,?)',
                      (rid, name, str(stage), source, 'queued', entry['created'], json.dumps(metadata, ensure_ascii=False)))
+        self._link_receipt(rid, entry['sha'], entry['bytes'])
         self.pending.put(rid)
         return rid
 
@@ -459,6 +463,7 @@ class Library:
             atomic_json(self.root / 'spool' / (rid + '.receipt.json'), entry)
             self.execute('INSERT INTO receipts(id,name,stage,source,status,created,metadata) VALUES(?,?,?,?,?,?,?)',
                          (rid, name, str(stage), source, 'queued', entry['created'], json.dumps(metadata, ensure_ascii=False)))
+            self._link_receipt(rid, entry['sha'], entry['bytes'])
             current = os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
             if (current.st_dev, current.st_ino) == (original.st_dev, original.st_ino):
                 os.unlink(path.name, dir_fd=parent_fd)
@@ -468,6 +473,15 @@ class Library:
         finally:
             os.close(spool_fd)
             os.close(parent_fd)
+
+    def _link_receipt(self, rid, sha, size, asset_id=''):
+        # Report linkage only. The durable receipt above is already committed,
+        # so a failure here must never discard or block the received file.
+        try:
+            from batch_report import record_receipt
+            record_receipt(self, rid, sha, size, asset_id)
+        except sqlite3.Error as e:
+            self.event('核对报告关联未记录：' + str(e), 'warning')
 
     def retry(self):
         with self.operation('retry'):
@@ -545,6 +559,7 @@ class Library:
                 intact = False
             if intact:
                 self.execute("UPDATE receipts SET status='duplicate' WHERE id=?", (rid,))
+                self._link_receipt(rid, sha, previous[0]['bytes'], previous[0]['id'])
                 src.unlink(missing_ok=True)
                 self._finish_receipt(rid)
                 self.event('跳过内容重复文件：' + r['name'])
@@ -642,6 +657,7 @@ class Library:
                      backup=excluded.backup,backup_path='',error='' ''',
                      (aid, sha, r['name'], str(dest), dest.stat().st_size, r['created'], captured, r['source'], kind, preview, 'pending' if cfg['nas'] else 'disabled', group))
         self.execute("UPDATE receipts SET status='done' WHERE id=?", (rid,))
+        self._link_receipt(rid, sha, dest.stat().st_size, aid)
         src.unlink(missing_ok=True)
         self._finish_receipt(rid)
         self.event('已归档：' + r['name'])
