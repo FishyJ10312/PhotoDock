@@ -25,6 +25,7 @@ from fragments import FragmentCleaner
 from media_metadata import read_metadata
 from raw_preview import arw_preview
 import db_backup
+import native_preview
 from version import APP_VERSION
 
 SUPPORTED = {'.jpg', '.jpeg', '.png', '.tif', '.tiff', '.heic', '.heif', '.arw', '.cr2', '.cr3', '.nef', '.nrw', '.raf', '.rw2', '.orf', '.dng', '.mp4', '.mov', '.crm', '.nev', '.hif'}
@@ -129,6 +130,7 @@ class Library:
         self.backup_lock = threading.Lock()
         self.storage_error = ''
         self.database_backup_error = ''
+        self.maintenance_tried = set()
         self.backup_timeout = 15
         self.config = json.loads(self.config_path.read_text()) if self.config_path.exists() else {
             'library': str(self.root / 'originals'), 'nas': '', 'ftp_port': 2121,
@@ -166,6 +168,10 @@ class Library:
         ''')
         if 'archive_group' not in {r[1] for r in self.db.execute('PRAGMA table_info(assets)')}:
             self.db.execute("ALTER TABLE assets ADD COLUMN archive_group TEXT NOT NULL DEFAULT ''")
+        if 'camera' not in {r[1] for r in self.db.execute('PRAGMA table_info(assets)')}:
+            # Schema 2: shooting parameters read once at ingest (or by the
+            # bounded background pass), so opening details never reads originals.
+            self.db.execute("ALTER TABLE assets ADD COLUMN camera TEXT NOT NULL DEFAULT ''")
         if 'metadata' not in {r[1] for r in self.db.execute('PRAGMA table_info(receipts)')}:
             self.db.execute("ALTER TABLE receipts ADD COLUMN metadata TEXT NOT NULL DEFAULT '{}'")
         self.db.execute("UPDATE receipts SET status='queued' WHERE status='processing'")
@@ -175,6 +181,8 @@ class Library:
         initialize(self.db)
         from xmp_backup import initialize as initialize_xmp_backups
         initialize_xmp_backups(self.db)
+        from asset_flags import initialize as initialize_flags
+        initialize_flags(self.db)
         from batch_report import initialize as initialize_batch_report
         initialize_batch_report(self.db)
         self.db.execute('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
@@ -555,8 +563,47 @@ class Library:
                 except Exception as e:
                     self.event('副本任务暂不可用：' + str(e), 'error')
                 self._daily_database_backup()
+                try:
+                    self._maintenance()
+                except Exception as e:
+                    self.event('补充缩略图与拍摄参数暂未完成，将稍后重试：' + str(e), 'warning')
             self.backup_wake.wait(20)
             self.backup_wake.clear()
+
+    @staticmethod
+    def _camera_record(path, kind):
+        if kind == 'video':
+            return '{}'
+        try:
+            return json.dumps(read_metadata(path).get('camera') or {}, ensure_ascii=False, sort_keys=True)
+        except Exception:
+            return '{}'
+
+    def _maintenance(self, limit=20):
+        """Fill details older builds never recorded, a few local originals at a time.
+
+        Originals are only read.  Each asset is tried once per run; offline
+        files are skipped quietly and retried after the next start.
+        """
+        rows = self.rows("SELECT id,path,kind,preview,camera FROM assets WHERE camera='' OR "
+                         "(preview=0 AND (kind='video' OR lower(path) LIKE '%.heic' OR lower(path) LIKE '%.heif' OR lower(path) LIKE '%.hif')) "
+                         'ORDER BY rowid DESC LIMIT 200')
+        done = 0
+        for row in rows:
+            if done >= limit or self.stop.is_set():
+                break
+            if row['id'] in self.maintenance_tried:
+                continue
+            self.maintenance_tried.add(row['id'])
+            path = Path(row['path'] or '')
+            if not path.is_file():
+                continue
+            done += 1
+            if row['camera'] == '':
+                self.execute("UPDATE assets SET camera=? WHERE id=? AND camera=''", (self._camera_record(path, row['kind']), row['id']))
+            if not row['preview'] and native_preview.supported(path):
+                if native_preview.make_preview(path, self.root / 'previews' / (row['id'] + '.jpg'), self.root / 'spool'):
+                    self.execute('UPDATE assets SET preview=1 WHERE id=?', (row['id'],))
 
     def _daily_database_backup(self):
         try:
@@ -649,6 +696,9 @@ class Library:
                     preview = 1
             except Exception:
                 pass  # An unavailable preview must not discard a received RAW.
+        elif native_preview.supported(src):
+            preview = int(native_preview.make_preview(src, self.root / 'previews' / (aid + '.jpg'), self.root / 'spool'))
+        camera = self._camera_record(src, kind)
         with self.lock:
             cfg = dict(self.config)
         metadata = self._import_metadata(json.loads(r.get('metadata') or '{}'))
@@ -695,10 +745,10 @@ class Library:
                 current = current.parent
         finally:
             tmp.unlink(missing_ok=True)
-        self.execute('''INSERT INTO assets(id,sha,name,path,bytes,created,captured,source,kind,preview,backup,archive_group) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+        self.execute('''INSERT INTO assets(id,sha,name,path,bytes,created,captured,source,kind,preview,backup,archive_group,camera) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
                      ON CONFLICT(sha) DO UPDATE SET path=excluded.path,bytes=excluded.bytes,preview=excluded.preview,
-                     backup=excluded.backup,backup_path='',error='' ''',
-                     (aid, sha, r['name'], str(dest), dest.stat().st_size, r['created'], captured, r['source'], kind, preview, 'pending' if cfg['nas'] else 'disabled', group))
+                     backup=excluded.backup,backup_path='',error='',camera=excluded.camera ''',
+                     (aid, sha, r['name'], str(dest), dest.stat().st_size, r['created'], captured, r['source'], kind, preview, 'pending' if cfg['nas'] else 'disabled', group, camera))
         self.execute("UPDATE receipts SET status='done' WHERE id=?", (rid,))
         self._link_receipt(rid, sha, dest.stat().st_size, aid)
         src.unlink(missing_ok=True)

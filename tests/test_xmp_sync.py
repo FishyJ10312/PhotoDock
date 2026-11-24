@@ -27,7 +27,7 @@ class XmpServiceTests(unittest.TestCase):
         self.service.close();self.lib.close();self.temp.cleanup()
     def asset(self,kind='raw',suffix='.ARW',rating=3):
         self.serial+=1;aid=f'{self.serial:032x}';path=self.root/(aid+suffix);content=('generated '+aid).encode();path.write_bytes(content)
-        self.lib.execute('INSERT INTO assets(id,sha,name,path,bytes,created,captured,source,kind,preview,backup) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(aid,hashlib.sha256(content).hexdigest(),path.name,str(path),len(content),'now','2026-11-14','generated',kind,0,'disabled'))
+        self.lib.execute('INSERT INTO assets(id,sha,name,path,bytes,created,captured,source,kind,preview,backup,camera) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(aid,hashlib.sha256(content).hexdigest(),path.name,str(path),len(content),'now','2026-11-14','generated',kind,0,'disabled','{}'))
         note=set_rating(self.lib,dict(id=aid,rating=rating,revision=0));return note,path
     def wait(self,task):
         deadline=time.monotonic()+10

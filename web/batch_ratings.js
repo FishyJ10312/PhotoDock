@@ -34,7 +34,7 @@
      pending.delete(a.id);
     }
     if(pending.size)throw Error(retry);
-    this.acceptSaved(result.assets);this.options.onSaved(result.assets);this.message('已为 '+items.length+' 个文件'+(rating?'标记 '+rating+' 星':'清除星级')+' · RAW 旁车自动保存，原片未改动');
+    this.acceptSaved(result.assets);this.options.onSaved(result.assets);this.message('已为 '+items.length+' 个文件'+(rating?'标记 '+rating+' 星':'清除星级')+(result.assets.some(a=>a.kind==='raw')?' · RAW 旁车自动保存':'')+'，原片未改动');
    }catch(e){this.message(e.message||'整批标记未完成，请重试',true);}finally{this.busy=false;this.paint();}
   }
  }
