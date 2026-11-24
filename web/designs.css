@@ -403,3 +403,5 @@ html[data-design=b] #batch-xmp-sync{margin-block-start:12px}
 [data-xmp-state=saved]{color:var(--accent)}[data-xmp-state=error]{color:var(--danger)}
 .xmp-auto-panel [hidden],#batch-xmp-sync[hidden],#review-xmp-sync[hidden],#design-file-xmp[hidden],[data-xmp-auto-retry][hidden]{display:none!important}
 .review-auto-save{min-inline-size:0}.review-auto-save button{margin-block-start:4px}
+.imports-space{display:block;margin-top:2px;color:var(--muted);font-size:11px}.imports-space-short{color:var(--danger)}
+#database-backup-detail{overflow-wrap:anywhere}.database-backup-body>p{margin:0 0 12px;color:var(--secondary);line-height:1.6}.database-backup-body .settings-save-row{gap:16px}

@@ -128,7 +128,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             if path == '/':
                 html = (BASE / 'web/index.html').read_text().replace('__TOKEN__', token).replace('__VERSION__', APP_VERSION)
                 self.send(html.encode(), content_type='text/html; charset=utf-8')
-            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/batch_report.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css'):
+            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/batch_report.js', '/database_backup.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css'):
                 self.file(BASE / 'web' / path[1:])
             elif path == '/api/xmp-sync/status':
                 try:self.send(xmp_sync.status({'id':parse_qs(url.query).get('id',[''])[0]}))
@@ -156,6 +156,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                            'jobs': jobs,
                            'pending_count': lib.rows("SELECT (SELECT count(*) FROM receipts WHERE status IN ('queued','processing','error')) + (SELECT count(*) FROM assets WHERE backup IN ('pending','error')) n")[0]['n']+xmp_counts.get('pending',0)+xmp_counts.get('error',0),
                            'xmp_backups':xmp_counts,
+                           'database_backup': lib.database_backup_status(),
                            'counts': lib.rows("SELECT count(*) total,coalesce(sum(bytes),0) bytes,sum(backup='done') backed_up FROM assets")[0]})
             elif path == '/api/receipts':
                 query = parse_qs(url.query, keep_blank_values=True)
@@ -440,6 +441,8 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                     self.send(verifier.status(body))
                 elif url.path == '/api/reports/verify/cancel':
                     self.send(verifier.cancel(body))
+                elif url.path == '/api/library/db-backup':
+                    self.send(lib.database_backup())
                 elif url.path == '/api/retry':
                     lib.retry(); self.send({'ok': True})
                 elif url.path == '/api/brush-tracks':
