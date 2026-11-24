@@ -168,9 +168,12 @@ class Library:
         ''')
         if 'archive_group' not in {r[1] for r in self.db.execute('PRAGMA table_info(assets)')}:
             self.db.execute("ALTER TABLE assets ADD COLUMN archive_group TEXT NOT NULL DEFAULT ''")
+        backfill_upto = None
         if 'camera' not in {r[1] for r in self.db.execute('PRAGMA table_info(assets)')}:
             # Schema 2: shooting parameters read once at ingest (or by the
             # bounded background pass), so opening details never reads originals.
+            # Only rows that existed before this column are backfilled later.
+            backfill_upto = self.db.execute('SELECT coalesce(max(rowid),0) FROM assets').fetchone()[0]
             self.db.execute("ALTER TABLE assets ADD COLUMN camera TEXT NOT NULL DEFAULT ''")
         if 'metadata' not in {r[1] for r in self.db.execute('PRAGMA table_info(receipts)')}:
             self.db.execute("ALTER TABLE receipts ADD COLUMN metadata TEXT NOT NULL DEFAULT '{}'")
@@ -189,6 +192,8 @@ class Library:
         if prior_schema is not None and prior_schema > db_backup.SCHEMA_VERSION:
             startup_warnings.append('资料库由更新的 PhotoDock 版本写入；当前版本只使用已知字段，不删除新增内容')
         self.db.execute('PRAGMA user_version=%d' % max(prior_schema or 0, db_backup.SCHEMA_VERSION))
+        if backfill_upto is not None:
+            self.db.execute("INSERT OR IGNORE INTO app_meta VALUES('maintenance_upto',?)", (str(backfill_upto),))
         self.db.execute("INSERT INTO app_meta VALUES('last_app_version',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (APP_VERSION,))
         self.db.commit()
         for warning in startup_warnings:
@@ -585,9 +590,13 @@ class Library:
         Originals are only read.  Each asset is tried once per run; offline
         files are skipped quietly and retried after the next start.
         """
-        rows = self.rows("SELECT id,path,kind,preview,camera FROM assets WHERE camera='' OR "
-                         "(preview=0 AND (kind='video' OR lower(path) LIKE '%.heic' OR lower(path) LIKE '%.heif' OR lower(path) LIKE '%.hif')) "
-                         'ORDER BY rowid DESC LIMIT 200')
+        # Newer rows were handled at ingest; rows written by other code paths are left as they are.
+        upto = self.rows("SELECT value FROM app_meta WHERE key='maintenance_upto'")
+        if not upto or not upto[0]['value'].isdigit():
+            return
+        rows = self.rows("SELECT id,path,kind,preview,camera FROM assets WHERE rowid<=? AND (camera='' OR "
+                         "(preview=0 AND (kind='video' OR lower(path) LIKE '%.heic' OR lower(path) LIKE '%.heif' OR lower(path) LIKE '%.hif'))) "
+                         'ORDER BY rowid DESC LIMIT 200', (int(upto[0]['value']),))
         done = 0
         for row in rows:
             if done >= limit or self.stop.is_set():

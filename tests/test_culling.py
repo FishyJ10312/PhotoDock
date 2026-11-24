@@ -142,12 +142,23 @@ class CameraRecordTests(LibraryCase):
         self.assertEqual(camera['model'], 'ILCE-7M5')
         self.assertEqual(camera['exposure'], '1/250 s')
 
-    def test_maintenance_backfills_assets_archived_by_older_builds(self):
+    def test_maintenance_backfills_assets_archived_by_older_builds_only(self):
         a = self.add('OLD.JPG', maker=camera_jpeg)
-        self.lib.execute("UPDATE assets SET camera='' WHERE id=?", (a['id'],))
-        self.lib.maintenance_tried.discard(a['id'])
-        self.lib._maintenance()
+        self.lib.close()
+        db = sqlite3.connect(self.root / 'library.sqlite3')
+        db.execute('ALTER TABLE assets DROP COLUMN camera')
+        db.execute("DELETE FROM app_meta WHERE key='maintenance_upto'")
+        db.execute('PRAGMA user_version=1'); db.commit(); db.close()
+        self.lib = Library(self.root)
+        self.addCleanup(lambda: self.lib.closed or self.lib.close())
+        # A row written later by another code path keeps its value untouched.
+        src = camera_jpeg(Path(self.tmp.name) / 'NEW.JPG')
+        self.lib.execute("INSERT INTO assets(id,sha,name,path,bytes,created,captured,source,kind,backup) "
+                         "VALUES(?,?,?,?,?,?,?,?,?,?)", ('e' * 32, 'f' * 64, 'NEW.JPG', str(src), 1, '', '', 'x', 'image', 'disabled'))
+        self.lib._maintenance()  # the background pass may already be on it
+        wait_for(lambda: self.lib.asset(a['id'])['camera'] != '')
         self.assertEqual(json.loads(self.lib.asset(a['id'])['camera'])['iso'], '400')
+        self.assertEqual(self.lib.asset('e' * 32)['camera'], '')
 
 
 class NativePreviewTests(unittest.TestCase):
