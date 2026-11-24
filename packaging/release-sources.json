@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "name": "rawpy",
+      "version": "0.25.1",
+      "file": "rawpy-4ed3417.tar.gz",
+      "url": "https://codeload.github.com/letmaik/rawpy/tar.gz/4ed3417f5ab63627038ebbb2616ba46b3ec7e130",
+      "commit": "4ed3417f5ab63627038ebbb2616ba46b3ec7e130",
+      "sha256": "e05441b45ba30c2db2a6fe45d328dbdf80c8c3cb7332a900206fcf6333ed3df5",
+      "bytes": 75984384,
+      "bundle_archive": false,
+      "note": "Full archive contains upstream test media; keep source URL/hash and pinned build recipe, do not automatically redistribute test media."
+    },
+    {
+      "name": "LibRaw",
+      "version": "0.21.4",
+      "file": "libraw-9646d77.tar.gz",
+      "url": "https://codeload.github.com/LibRaw/LibRaw/tar.gz/9646d776c7c61976080a8f2be67928df0750493e",
+      "commit": "9646d776c7c61976080a8f2be67928df0750493e",
+      "sha256": "5e1d810e0005be42f99361b6a08bafdc7fa0c89f60772d97a7bac0a1700143b8",
+      "bytes": 566842,
+      "bundle_archive": true
+    },
+    {
+      "name": "LibRaw-cmake",
+      "file": "libraw-cmake-6e26c9e.tar.gz",
+      "url": "https://codeload.github.com/LibRaw/LibRaw-cmake/tar.gz/6e26c9e73677dc04f9eb236a97c6a4dc225ba7e8",
+      "commit": "6e26c9e73677dc04f9eb236a97c6a4dc225ba7e8",
+      "sha256": "d0ecc870bb395ca05d4de61314d092437bb37afac1e17131cc64c58e57369a11",
+      "bytes": 14141,
+      "bundle_archive": true
+    },
+    {
+      "name": "IJG JPEG",
+      "version": "9d",
+      "file": "jpegsrc.v9d.tar.gz",
+      "url": "https://ijg.org/files/jpegsrc.v9d.tar.gz",
+      "upstream_sha256": "2303a6acfb6cc533e0e86e8a9d29f7e6079e118b9de3f96e07a71a11c082fa6a",
+      "sha256": "2303a6acfb6cc533e0e86e8a9d29f7e6079e118b9de3f96e07a71a11c082fa6a",
+      "bytes": 1030917,
+      "bundle_archive": true
+    },
+    {
+      "name": "JasPer",
+      "version": "4.2.5",
+      "file": "jasper-4.2.5.tar.gz",
+      "url": "https://codeload.github.com/jasper-software/jasper/tar.gz/refs/tags/version-4.2.5",
+      "upstream_sha256": "3f4b1df7cab7a3cc67b9f6e28c730372f030b54b0faa8548a9ee04ae83fffd44",
+      "sha256": "3f4b1df7cab7a3cc67b9f6e28c730372f030b54b0faa8548a9ee04ae83fffd44",
+      "bytes": 1987081,
+      "bundle_archive": true
+    },
+    {
+      "name": "Little CMS",
+      "version": "2.11",
+      "file": "lcms2-2.11.tar.gz",
+      "url": "https://downloads.sourceforge.net/project/lcms/lcms/2.11/lcms2-2.11.tar.gz",
+      "upstream_sha256": "dc49b9c8e4d7cdff376040571a722902b682a795bf92985a85b48854c270772e",
+      "sha256": "dc49b9c8e4d7cdff376040571a722902b682a795bf92985a85b48854c270772e",
+      "bytes": 6574121,
+      "bundle_archive": true
+    },
+    {
+      "name": "OpenCV Python",
+      "version": "5.0.0.93",
+      "file": "opencv_python_headless-5.0.0.93.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/1d/99/76b7c80252aa83c1af16393454aafd125a0287101afe8deb0a6821af0e30/opencv_python_headless-5.0.0.93.tar.gz",
+      "sha256": "b82f9831daab90b725c7c1ee1b36cb5732c367096ac76d119e64e14eb70d5f3c",
+      "bytes": 81817738,
+      "bundle_archive": true
+    }
+  ]
+}

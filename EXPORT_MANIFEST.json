@@ -1,0 +1,23 @@
+{
+  "build": 473,
+  "runtime_files_verified": 115,
+  "files": 777,
+  "adapted_research_or_docs": [
+    "qa/v0612-overlap-surfaces/RESULTS.md",
+    "qa/v0614-stable-geometry/REPLAY.md",
+    "qa/v0615-native-background-context/REPLAY.md",
+    "qa/v0616-visible-background-surfaces/REPLAY.md",
+    "qa/v0617-finite-background-bridges/REPLAY.md",
+    "qa/v0619-public-data-feasibility/METADATA-RESEARCH.md",
+    "qa/v0621-thin-structures/REPLAY.md",
+    "qa/v0622-multiframe-background/REPLAY.md",
+    "qa/v0623-native-photometric/REPLAY.md",
+    "qa/v0624-independent-correspondence/native_tiled_flow.py",
+    "qa/v0625-real-dense-correspondence/run_native_dense.py"
+  ],
+  "local_only_omissions": [],
+  "source_only": true,
+  "private_data_included": false,
+  "models_included": false,
+  "sdk_vendor_included": false
+}

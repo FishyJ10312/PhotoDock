@@ -1,0 +1,96 @@
+[
+  {
+    "name": "numpy",
+    "version": "2.2.6",
+    "metadata_url": "https://pypi.org/pypi/numpy/2.2.6/json",
+    "wheel": "numpy-2.2.6-cp312-cp312-macosx_14_0_arm64.whl",
+    "sha256": "894b3a42502226a1cac872f840030665f33326fc3dac8e57c607905773cdcde3",
+    "url": "https://files.pythonhosted.org/packages/3c/65/4baa99f1c53b30adf0acd9a5519078871ddde8d2339dc5a7fde80d9d87da/numpy-2.2.6-cp312-cp312-macosx_14_0_arm64.whl",
+    "verified_against_pypi": true
+  },
+  {
+    "name": "opencv-python-headless",
+    "version": "5.0.0.93+photodock3",
+    "wheel": "opencv_python_headless-5.0.0.93+photodock3-cp312-cp312-macosx_14_0_arm64.whl",
+    "sha256": "73b3c56a5b7eba0be5edcd5755dfc09c8b621fc6b4a1fa1f5c63555dd040a4d7",
+    "source": {
+      "url": "https://files.pythonhosted.org/packages/1d/99/76b7c80252aa83c1af16393454aafd125a0287101afe8deb0a6821af0e30/opencv_python_headless-5.0.0.93.tar.gz",
+      "sha256": "b82f9831daab90b725c7c1ee1b36cb5732c367096ac76d119e64e14eb70d5f3c",
+      "directory": "opencv_python_headless-5.0.0.93"
+    },
+    "built_locally_from_official_sdist": true,
+    "recipe": "packaging/opencv-build.json",
+    "recipe_sha256": "653a6a6133aaea7152b6740de564b636c63f5025e0700642345bd168770a934b",
+    "configuration": [
+      "-DWITH_FFMPEG=OFF",
+      "-DWITH_GSTREAMER=OFF",
+      "-DWITH_AVFOUNDATION=ON",
+      "-DWITH_OBSENSOR=OFF",
+      "-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0",
+      "-DCMAKE_OSX_ARCHITECTURES=arm64",
+      "-DBUILD_TESTS=OFF",
+      "-DBUILD_PERF_TESTS=OFF",
+      "-DBUILD_EXAMPLES=OFF",
+      "-DBUILD_opencv_apps=OFF",
+      "-DBUILD_opencv_java=OFF",
+      "-DWITH_AVIF=OFF",
+      "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
+      "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
+      "-DCMAKE_IGNORE_PREFIX_PATH=/opt/anaconda3;/opt/homebrew;/usr/local;/opt/local",
+      "-DCMAKE_C_FLAGS=-ffile-prefix-map=@ROOT@=PhotoDockBuild",
+      "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=@ROOT@=PhotoDockBuild"
+    ],
+    "source_modifications": [
+      "cv2/version.py: explicit local version suffix",
+      "opencv/cmake/OpenCVUtils.cmake: redact host prefixes in diagnostic build information"
+    ],
+    "upstream_instructions": "https://github.com/opencv/opencv-python#manual-builds",
+    "public_release_admitted": false
+  },
+  {
+    "name": "pillow",
+    "version": "11.3.0",
+    "metadata_url": "https://pypi.org/pypi/pillow/11.3.0/json",
+    "wheel": "pillow-11.3.0-cp312-cp312-macosx_11_0_arm64.whl",
+    "sha256": "921bd305b10e82b4d1f5e802b6850677f965d8394203d182f078873851dada69",
+    "url": "https://files.pythonhosted.org/packages/2c/32/7e2ac19b5713657384cec55f89065fb306b06af008cfd87e572035b27119/pillow-11.3.0-cp312-cp312-macosx_11_0_arm64.whl",
+    "verified_against_pypi": true
+  },
+  {
+    "name": "pyasynchat",
+    "version": "1.0.4",
+    "metadata_url": "https://pypi.org/pypi/pyasynchat/1.0.4/json",
+    "wheel": "pyasynchat-1.0.4-py3-none-any.whl",
+    "sha256": "167feb25d635a01b61338e17e9ab1e3372cd9274005af4083dcda52d51f64a76",
+    "url": "https://files.pythonhosted.org/packages/c2/4f/b4a7aa2a35858d40f970bdb63ab3e9deda35d0d2116b9175f929f37d764d/pyasynchat-1.0.4-py3-none-any.whl",
+    "verified_against_pypi": true
+  },
+  {
+    "name": "pyasyncore",
+    "version": "1.0.4",
+    "metadata_url": "https://pypi.org/pypi/pyasyncore/1.0.4/json",
+    "wheel": "pyasyncore-1.0.4-py3-none-any.whl",
+    "sha256": "9e5f6dc9dc057c56370b7a5cdb4c4670fd4b0556de2913ed1f428cd6a5366895",
+    "url": "https://files.pythonhosted.org/packages/38/46/aaa0999302d7a584a033ec23b6ca21a452cf9c7f6d8dce8d174ac407eb3f/pyasyncore-1.0.4-py3-none-any.whl",
+    "verified_against_pypi": true
+  },
+  {
+    "name": "pyftpdlib",
+    "version": "2.1.0",
+    "metadata_url": "https://pypi.org/pypi/pyftpdlib/2.1.0/json",
+    "wheel": "pyftpdlib-2.1.0-py3-none-any.whl",
+    "sha256": "8676939d61eb69f6438ff029f37c2d4828a6f41c80a750567d225c3d80c2c20d",
+    "source_url": "https://files.pythonhosted.org/packages/fc/67/3299ce20585601d21e05153eb9275cb799ae408fe15ab93e48e4582ea9fe/pyftpdlib-2.1.0.tar.gz",
+    "source_sha256": "5e92e7ba37c3e458ec458e5c201e2deb992cb6011c963e6a8512a634d8d80116",
+    "built_locally_from_official_sdist": true
+  },
+  {
+    "name": "rawpy",
+    "version": "0.25.1",
+    "metadata_url": "https://pypi.org/pypi/rawpy/0.25.1/json",
+    "wheel": "rawpy-0.25.1-cp312-cp312-macosx_11_0_arm64.whl",
+    "sha256": "c4cd188819bf2e99b399e56f84adc22551f8db6bf645e95c36e86b6fed910246",
+    "url": "https://files.pythonhosted.org/packages/80/5a/89bc5605f080d077d7325d48834ecc2bd8f34c7eb288d7a74e0ce519eb2e/rawpy-0.25.1-cp312-cp312-macosx_11_0_arm64.whl",
+    "verified_against_pypi": true
+  }
+]

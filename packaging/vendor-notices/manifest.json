@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "rawpy_commit": "4ed3417f5ab63627038ebbb2616ba46b3ec7e130",
+  "version_evidence": "Pinned rawpy macOS recipe; actual library versions; Little CMS 2.11 source LCMS_VERSION=2100.",
+  "components": [
+    {
+      "name": "IJG JPEG",
+      "version": "9d",
+      "runtime_relative": "lib/python3.12/site-packages/rawpy/.dylibs/libjpeg.9.dylib",
+      "runtime_input_sha256": "fa64f4ab2a2b0f11e7373b52cc648aec4923b6b8954c250c147f210d424aa682",
+      "notice_file": "IJG-JPEG-9d-README.txt",
+      "notice_sha256": "3dc4e4a145c907a96bd6a0e40be3f722fecf061951909143cdff5365cba9c78c",
+      "source_url": "https://ijg.org/files/jpegsrc.v9d.tar.gz",
+      "source_archive": "jpegsrc.v9d.tar.gz",
+      "source_archive_sha256": "2303a6acfb6cc533e0e86e8a9d29f7e6079e118b9de3f96e07a71a11c082fa6a",
+      "source_member": "jpeg-9d/README"
+    },
+    {
+      "name": "JasPer",
+      "version": "4.2.5",
+      "runtime_relative": "lib/python3.12/site-packages/rawpy/.dylibs/libjasper.7.0.0.dylib",
+      "runtime_input_sha256": "a4fabbed19a00b39dd38d70f918e0f5d14d8e15c7c3a44f4f240476a2d2f2332",
+      "notice_file": "JasPer-4.2.5-LICENSE.txt",
+      "notice_sha256": "4ad1bb42aff888c4403d792e6e2c5f1716d6c279fea70b296333c9d577d30b81",
+      "source_url": "https://codeload.github.com/jasper-software/jasper/tar.gz/refs/tags/version-4.2.5",
+      "source_archive": "jasper-4.2.5.tar.gz",
+      "source_archive_sha256": "3f4b1df7cab7a3cc67b9f6e28c730372f030b54b0faa8548a9ee04ae83fffd44",
+      "source_member": "jasper-version-4.2.5/LICENSE.txt"
+    },
+    {
+      "name": "Little CMS",
+      "version": "2.11",
+      "runtime_relative": "lib/python3.12/site-packages/rawpy/.dylibs/liblcms2.2.dylib",
+      "runtime_input_sha256": "e3214dd261923959434973e9f1e89872403ccdb15d92607c3ab78d75c94fad0d",
+      "notice_file": "LittleCMS-2.11-COPYING.txt",
+      "notice_sha256": "53ad5ca11b8f4079e9c9bfa61575927a33f53526d6d414287149ec3ab61e8e4d",
+      "source_url": "https://downloads.sourceforge.net/project/lcms/lcms/2.11/lcms2-2.11.tar.gz",
+      "source_archive": "lcms2-2.11.tar.gz",
+      "source_archive_sha256": "dc49b9c8e4d7cdff376040571a722902b682a795bf92985a85b48854c270772e",
+      "source_member": "lcms2-2.11/COPYING"
+    },
+    {
+      "name": "LibRaw",
+      "version": "0.21.4",
+      "runtime_relative": "lib/python3.12/site-packages/rawpy/.dylibs/libraw_r.23.0.0.dylib",
+      "runtime_input_sha256": "5bd2144ac54e0caaaa47507a4a0c439bf2950696707cd20f50efd132eaf7e0e3",
+      "notice_file": "LibRaw-0.21.4-COPYRIGHT.txt",
+      "notice_sha256": "d6ed03c89e25fcda5db454c1badc2c321f241799aab2062418a7fb3742c935ce",
+      "source_url": "https://codeload.github.com/LibRaw/LibRaw/tar.gz/9646d776c7c61976080a8f2be67928df0750493e",
+      "source_archive": "libraw-9646d77.tar.gz",
+      "source_archive_sha256": "5e1d810e0005be42f99361b6a08bafdc7fa0c89f60772d97a7bac0a1700143b8",
+      "source_member": "LibRaw-9646d776c7c61976080a8f2be67928df0750493e/COPYRIGHT"
+    }
+  ]
+}
