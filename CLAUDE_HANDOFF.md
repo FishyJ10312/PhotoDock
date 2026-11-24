@@ -105,6 +105,7 @@ PhotoDock 是本地优先的摄影工作台：
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-raw.txt
+sh native/build-folder-picker.sh
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest discover -v -s tests
 ```
 
@@ -118,6 +119,10 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python app.py --data "$pd_qa_dir" --port 0 -
 使用打印出的 localhost 端口，默认不启动真实FTP、不连接相机。通过实际端到端操作验证，正常退出接口 /api/desktop/stop 需实例ID和空闲验证。launch.command 是旧便捷入口，不是隔离QA命令。
 
 上次实际冻结解释器在本机 packaging/cache/runtime-no-ffmpeg-final-v0563/python/bin/python3，963 项测试通过；不把旧结果当新克隆通过。新环境有依赖/模型/数据缺失时据实记录，按锁定来源准备，不删失败测试。无权重 base 版保留手工控制，自动识别应诚实展示不可用。
+
+协作库不传模型权重；涉及真实 PersonMasker 推理及要求模型文件存在的合成回归需要在本机另准备符合 models/person-model.json 与 models/yolox-provenance.json 完整 SHA 的两份权重。原机器已有本地文件，同一台机器可在获得相应许可的前提下仅本地复制，保持 Git 排除，或按 models/README.md 与 qa/export_person_model_v0423.py 的官方来源和固定转换方式准备。新克隆包含生成视频测试夹具和 Swift 文件夹选择器的 plist 模板，运行上述 native 脚本后再测原生选择器。
+
+交接时源代码协作副本的111项核心流程回归、21项原生选择器/视频夹具回归通过；首次无模型完整测试缺原生组件、模型和测试夹具，保留原失败。补齐可共享夹具并在隔离副本本机恢复固定SHA模型后，原失败对应27项复测全部通过（非再次全量963）。具体见协作库根目录 CLEAN_CLONE_VALIDATION.md、BASELINE_SHA256.json、QA_BASELINE_EVIDENCE.json。真实 SDK helper 未随仓库分发，其测试会跳过。
 
 打包读 packaging/BUILD.md、THIRD_PARTY_STATUS.md、RELEASE_MATERIALS.md。新 build 号≥474，按锁定来源准备 CPython/轮子和无FFmpeg OpenCV：
 

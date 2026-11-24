@@ -10,12 +10,15 @@ Local-first desktop photography workflow (macOS Apple Silicon). Receive camera f
 - [Release goals](packaging/RELEASE_GOALS.md) and [hardware acceptance](packaging/BETA_ACCEPTANCE.md).
 - [Build instructions](packaging/BUILD.md), [third-party status](packaging/THIRD_PARTY_STATUS.md).
 - [Source export boundary](EXPORT_NOTES.md).
+- [Frozen runtime source hashes](BASELINE_SHA256.json) and [recorded candidate measurements](QA_BASELINE_EVIDENCE.json).
+- [Clean-copy validation and local-only dependencies](CLEAN_CLONE_VALIDATION.md).
 
 For local development on macOS, use Python 3.12 and Node:
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-raw.txt
+sh native/build-folder-picker.sh
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest discover -v -s tests
 ```
 

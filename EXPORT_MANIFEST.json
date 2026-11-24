@@ -2,6 +2,9 @@
   "build": 473,
   "runtime_files_verified": 115,
   "files": 777,
+  "files_scope": "Initial selected source and text files before portability additions and agent instructions",
+  "final_tracked_files": 797,
+  "generated_binary_test_fixture": "tests/fixtures/generated-four-frames.mp4 (1199 bytes, four generated solid-color frames)",
   "adapted_research_or_docs": [
     "qa/v0612-overlap-surfaces/RESULTS.md",
     "qa/v0614-stable-geometry/REPLAY.md",

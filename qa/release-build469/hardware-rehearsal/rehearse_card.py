@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[3]
-VIDEO = ROOT/'qa/v0563-release-opencv/generated-four-frames.mp4'
+VIDEO = ROOT/'tests/fixtures/generated-four-frames.mp4'
 TODAY = dt.date.today().isoformat()
 
 

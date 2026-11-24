@@ -32,6 +32,7 @@ settings.json
 *.[Tt][Ii][Ff]
 *.[Tt][Ii][Ff][Ff]
 *.[Mm][Pp]4
+!tests/fixtures/generated-four-frames.mp4
 *.[Mm][Oo][Vv]
 *.[Xx][Mm][Pp]
 *.heic
