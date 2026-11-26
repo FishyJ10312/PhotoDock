@@ -578,7 +578,8 @@ function composeProblem(){
  if(mode==='long'&&$('#fusion-mode').value==='clean'&&state.people_model===false&&$('#people-check').checked)return '此草稿启用了自动人像识别。请取消该选项，使用框选或画笔继续。';
  const assets=selected.map(id=>state.assets.find(a=>a.id===id));
  if(assets.some(a=>!a))return '部分选片不在当前列表，请回照片库重新选择。';
- if(assets.some(a=>! /\.(jpe?g|png|tiff?)$/i.test(a.name)))return '合成支持 JPEG、PNG、TIFF；请取消选中的 RAW、HEIF 或视频。';
+ if(assets.some(a=>! /\.(jpe?g|png|tiff?|heic|heif|hif|arw)$/i.test(a.name)))return '合成支持 JPEG、PNG、TIFF、HEIF 和 Sony ARW；请取消选中的视频或其他 RAW。';
+ if(new Set(assets.map(a=>a.name.split('.').pop().toLowerCase().replace(/^(jpeg|tif|heif|hif)$/,m=>({jpeg:'jpg',tif:'tiff',heif:'heic',hif:'heic'})[m]))).size>1)return '请选择同一种格式的一组照片（例如全部 ARW 或全部 JPEG），混合格式的色调不一致。';
  if(brushEditor?.enabled){
   if(mode!=='long'||$('#fusion-mode').value!=='clean')return '画笔移除需要计算长曝光的清除模式，或先关闭画笔选择。';
   if($('#protect-check').checked||$('#clean-region-check').checked||$('#detail-check')?.checked)return '画笔移除与矩形选区分别使用，请关闭其他选区用途。';
