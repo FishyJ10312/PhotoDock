@@ -9,7 +9,7 @@ from core import Library
 from receiver import Receiver
 from tests.loopback_http import urlopen
 
-RESOURCES=('/style.css','/brush.css','/review.css','/workspace.css','/ui-core.css','/relink.css','/designs.css','/vendor/basecoat.js','/vendor/select.js','/ui-controls.js','/xmp-auto.js','/xmp-sync.js','/relink.js','/settings.js','/imports.js','/brush.js','/library.js','/app.js','/designs.js')
+RESOURCES=('/style.css','/brush.css','/review.css','/workspace.css','/ui-core.css','/relink.css','/designs.css','/vendor/basecoat.js','/vendor/select.js','/ui-controls.js','/xmp-auto.js','/xmp-sync.js','/relink.js','/settings.js','/imports.js','/brush.js','/group_rescue.js','/library.js','/app.js','/designs.js')
 
 class PageResourceTests(unittest.TestCase):
     def test_complete_resources_survive_parallel_browser_loads(self):

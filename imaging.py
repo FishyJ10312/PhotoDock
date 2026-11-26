@@ -253,8 +253,11 @@ class Composer:
             raise ValueError('此合成模式尚未开放')
         if not isinstance(ids, list) or not 2 <= len(ids) <= 30 or not all(isinstance(i, str) for i in ids) or len(set(ids)) != len(ids):
             raise ValueError('选择 2–30 张不重复的照片')
-        if mode == 'portrait' and len(ids) != 2:
+        multi = mode == 'portrait' and params.get('replacements') is not None
+        if mode == 'portrait' and not multi and len(ids) != 2:
             raise ValueError('区域救片请选择两张照片：先选主图，再选来源图')
+        if multi and len(ids) > 10:
+            raise ValueError('合照救片一次最多使用 10 张连拍')
         align, preview = params.get('align', True), params.get('preview', False)
         if type(align) is not bool or type(preview) is not bool:
             raise ValueError('对齐和预览开关须为布尔值')
@@ -343,7 +346,11 @@ class Composer:
                     for aid in (ids if tracking_record else [frame['id'] for frame in brush['frames']])):
                 raise ValueError('画笔选区已全部擦除，请重新涂选并确认')
         roi = None
-        if mode == 'portrait':
+        replacements = None
+        if multi:
+            from group_rescue import validate as validate_replacements
+            replacements = validate_replacements(params['replacements'], len(ids), validate_roi)
+        elif mode == 'portrait':
             roi = validate_roi(params.get('roi'))
         protect_roi = validate_roi(params['protect_roi']) if mode == 'long' and params.get('protect_roi') is not None else None
         detail_roi = validate_roi(params['detail_roi']) if params.get('detail_roi') is not None else None
@@ -356,7 +363,7 @@ class Composer:
                 raise ValueError('静态细节区过大，请只框选一处车架、墙面或建筑（不超过画面四分之一）')
         params = {'ids':list(ids),'mode':mode,'align':align,'preview':preview,
                   'format':'jpg' if preview or output_format == 'jpeg' else output_format,
-                  'feather':feather,'roi':roi,'protect_roi':protect_roi,'match_exposure':match_exposure,'inputs':assets,'fusion':fusion,'shadow_cleanup':shadow_cleanup,'remove_people':remove_people,'small_people':small_people,'preserve_motion':preserve_motion,'clean_roi':clean_roi,'detail_roi':detail_roi,
+                  'feather':feather,'roi':roi,'replacements':replacements,'protect_roi':protect_roi,'match_exposure':match_exposure,'inputs':assets,'fusion':fusion,'shadow_cleanup':shadow_cleanup,'remove_people':remove_people,'small_people':small_people,'preserve_motion':preserve_motion,'clean_roi':clean_roi,'detail_roi':detail_roi,
                   'comparison_reference':'png_output','input_resampling':'linear_area_v1','version':'0.4.62'}
         if brush is not None:
             params['remove_brush'] = brush
@@ -497,6 +504,7 @@ class Composer:
                     perspective_options['camera_perspective'] = CameraPerspective(reference_cache,
                         verify_every_frame=bool(masker or brush))
             candidate = None
+            rescue_sources = {}
             alignment_failures = []
             exposure_reference = None
             if params.get('match_exposure'):
@@ -576,8 +584,12 @@ class Composer:
                 reports.append(report)
                 matrices.append(mat)
                 if params['mode'] == 'portrait':
-                    candidate = im
-                    candidate_valid = valid
+                    if params.get('replacements'):
+                        if any(r['source'] == index for r in params['replacements']):
+                            rescue_sources[index] = (linear(im), valid)
+                    else:
+                        candidate = im
+                        candidate_valid = valid
                 else:
                     if motion_merge:
                         motion_merge.add(index, im, valid)
@@ -708,6 +720,17 @@ class Composer:
                 if high_depth:
                     from hidepth import encode16
                     result_high = encode16(blended)
+            elif params.get('replacements'):
+                from group_rescue import replace_regions
+                rescued, replacement_reports = replace_regions(linear(ref), rescue_sources, params['replacements'],
+                                                               params['feather'], region_mask, encode)
+                rescue_sources.clear()
+                fusion_report = {'method': 'per-region real-pixel replacement with local alignment and ring colour match',
+                                 'replacements': replacement_reports,
+                                 'seam_review': [r['person'] if 'person' in r else i
+                                                 for i, r in enumerate(replacement_reports) if r['seam_ok'] is False]}
+                result = encode(rescued)
+                del rescued
             else:
                 x1, y1, x2, y2 = params['roi']
                 x1, x2 = int(x1 * w), int(x2 * w)

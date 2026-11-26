@@ -25,6 +25,7 @@ from import_service import ImportService
 from asset_catalog import asset_page, asset_details, reveal_asset
 from review_workspace import NOTE_FIELDS, asset_info, set_rating, get_draft, save_draft, set_ratings
 import named_drafts
+import vision_faces
 from asset_relink import RelinkService
 from native_picker import NativeFolderPicker
 from receipt_history import day_groups, receipt_page
@@ -128,7 +129,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             if path == '/':
                 html = (BASE / 'web/index.html').read_text().replace('__TOKEN__', token).replace('__DESIGN__', lib.config.get('design_preview', '') if lib.config.get('design_preview') in ('a','b','c') else '')
                 self.send(html.encode(), content_type='text/html; charset=utf-8')
-            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/batch_report.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css'):
+            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/batch_report.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css', '/group_rescue.js'):
                 self.file(BASE / 'web' / path[1:])
             elif path == '/api/xmp-sync/status':
                 try:self.send(xmp_sync.status({'id':parse_qs(url.query).get('id',[''])[0]}))
@@ -146,7 +147,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                                    composer.job_controls() if composer else None)
                 self.send({'version':APP_VERSION,'config': cfg, 'running': receiver.running, 'clients': receiver.clients,
                            'addresses': lan_addresses(), 'imaging': composer is not None, 'imaging_error': imaging_error,
-                           'people_model': bool(composer and composer.people_model),
+                           'people_model': bool(composer and composer.people_model), 'face_analysis': vision_faces.available(),
                            'imaging_revision': getattr(composer, 'alignment_revision', None),
                            'composition_control_revision': getattr(composer, 'control_revision', None),
                            'storage_error': lib.storage_error,
@@ -456,6 +457,8 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                     if composer is None: raise ValueError(imaging_error)
                     if body: raise ValueError('取消追踪不需要额外参数')
                     self.send(composer.tracker.cancel(url.path[len('/api/brush-tracks/'):-len('/cancel')]))
+                elif url.path == '/api/faces':
+                    self.send(vision_faces.analyse_assets(lib, body.get('ids') if isinstance(body, dict) else None))
                 elif url.path == '/api/compose':
                     if composer is None:
                         raise ValueError(imaging_error)

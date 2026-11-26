@@ -125,3 +125,27 @@ def face_region(box, width, height, margin=.45):
     x0, x1 = x - w * margin, x + w * (1 + margin)
     y0, y1 = y - h * (margin + .25), y + h * (1 + margin * .6)
     return [max(0., x0), max(0., y0), min(1., x1), min(1., y1)]
+
+
+def analyse_assets(lib, ids):
+    """Analyse a burst for group rescue. ids[0] is the main frame. Read-only."""
+    if not isinstance(ids, list) or not 2 <= len(ids) <= 10 or len(set(ids)) != len(ids) \
+            or not all(isinstance(i, str) for i in ids):
+        raise ValueError('闭眼检测请选择 2–10 张同一组连拍，第一张为主图')
+    paths = []
+    for aid in ids:
+        asset = lib.asset(aid)
+        if not asset:
+            raise ValueError('部分照片不在照片库中，请重新选择')
+        paths.append(asset['path'])
+    images = analyse(paths)
+    for image in images:
+        if image.get('error'):
+            raise ValueError('无法分析 %s：%s' % (Path(image.get('path', '')).name, image['error']))
+    people = plan(images)
+    return {'images': [{'width': i.get('width'), 'height': i.get('height'), 'faces': i.get('faces', [])} for i in images],
+            'people': people,
+            'summary': {'faces': len(people),
+                        'closed': sum(1 for p in people if p['main_eyes_closed']),
+                        'replaceable': sum(1 for p in people if p['status'] == 'replace'),
+                        'no_open_source': sum(1 for p in people if p['status'] == 'no_open_source')}}
