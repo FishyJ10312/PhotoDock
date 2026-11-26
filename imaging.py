@@ -312,7 +312,7 @@ class Composer:
             from compose_decode import UNSUPPORTED_MESSAGE
             raise ValueError(UNSUPPORTED_MESSAGE)
         if len({format_family(self.lib.asset(aid)['path']) for aid in ids}) != 1:
-            raise ValueError('请选择同一种格式的一组照片（例如全部 ARW 或全部 JPEG），混合格式的色调不一致')
+            raise ValueError('ARW 请单独成组合成，不要和 JPEG、PNG、TIFF、HEIF 混选，否则色调不一致')
         assets = []
         dimensions = []
         for aid in ids:

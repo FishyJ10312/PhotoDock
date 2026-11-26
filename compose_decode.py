@@ -29,8 +29,8 @@ SIPS_TIMEOUT = 120
 
 
 def format_family(path) -> str:
-    suffix = Path(path).suffix.lower()
-    return {'.jpeg': '.jpg', '.tif': '.tiff', '.heif': '.heic', '.hif': '.heic'}.get(suffix, suffix)
+    """RAW is developed here; everything else is already a rendered image."""
+    return 'raw' if Path(path).suffix.lower() in RAW else 'rendered'
 
 
 def supported(path) -> bool:

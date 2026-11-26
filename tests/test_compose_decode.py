@@ -31,7 +31,7 @@ class ComposeDecodeTests(unittest.TestCase):
  def test_supported_and_families(self):
   for name in ('a.JPG','a.png','a.tif','a.HEIC','a.heif','a.HIF','a.ARW'):self.assertTrue(compose_decode.supported(name))
   for name in ('a.CR3','a.NEF','a.mp4','a.dng'):self.assertFalse(compose_decode.supported(name))
-  self.assertEqual(compose_decode.format_family('x.HIF'),compose_decode.format_family('y.heic'))
+  self.assertEqual(compose_decode.format_family('x.HIF'),compose_decode.format_family('y.jpg'))
   self.assertNotEqual(compose_decode.format_family('x.ARW'),compose_decode.format_family('y.jpg'))
  def test_arw_without_system_decoder_uses_libraw_and_half_size_for_previews(self):
   p=self.touch('DSC1.ARW');calls=[]
@@ -99,7 +99,7 @@ class ComposerFormatTests(unittest.TestCase):
  def test_mixed_formats_are_rejected_before_any_decode(self):
   ids=[self.add('DSC1.ARW'),self.add('DSC1.HIF')]
   with patch.object(compose_decode,'_sips_size',return_value=(64,48)),patch.object(compose_decode,'_sips',return_value='/usr/bin/sips'):
-   with self.assertRaisesRegex(ValueError,'同一种格式'):self.comp.submit(dict(ids=ids,align=False,format='png',preview=True))
+   with self.assertRaisesRegex(ValueError,'ARW 请单独成组'):self.comp.submit(dict(ids=ids,align=False,format='png',preview=True))
  def test_unsupported_raw_is_rejected(self):
   ids=[self.add('a.CR3'),self.add('b.CR3')]
   with self.assertRaisesRegex(ValueError,'Sony ARW'):self.comp.submit(dict(ids=ids,align=False,format='png'))
