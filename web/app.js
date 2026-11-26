@@ -544,7 +544,7 @@ function switchRegionPurpose(purpose){
 function composeParams(preview){
  const mode=$('input[name="mode"]:checked').value;
  const brush=mode==='long'&&$('#fusion-mode').value==='clean'?brushEditor?.payload():null;
- return {mode,preserve_motion:mode==='long'&&$('#fusion-mode').value==='clean'&&($('#people-check').checked||!!brush)&&$('#preserve-motion-check').checked,small_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked&&$('#small-people-check').checked,remove_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked,clean_roi:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#clean-region-check').checked?roi?.slice()||null:null,shadow_cleanup:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#shadow-check').checked,detail_roi:detailRegionActive()?roi?.slice()||null:null,fusion:mode==='long'?$('#fusion-mode').value:'smooth',ids:[...selected],roi:mode==='portrait'?roi?.slice()||null:null,protect_roi:mode==='long'&&$('#protect-check').checked?roi?.slice()||null:null,align:$('#align-check').checked,preview,format:$('#export-format').value,feather:Number($('#feather-input').value)/100,...(brush?{remove_brush:brush}:{})};
+ return {mode,preserve_motion:mode==='long'&&$('#fusion-mode').value==='clean'&&($('#people-check').checked||!!brush)&&$('#preserve-motion-check').checked,small_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked&&$('#small-people-check').checked,remove_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked,clean_roi:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#clean-region-check').checked?roi?.slice()||null:null,shadow_cleanup:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#shadow-check').checked,detail_roi:detailRegionActive()?roi?.slice()||null:null,fusion:mode==='long'?$('#fusion-mode').value:'smooth',ids:[...selected],roi:mode==='portrait'?roi?.slice()||null:null,protect_roi:mode==='long'&&$('#protect-check').checked?roi?.slice()||null:null,align:$('#align-check').checked,match_exposure:mode==='long'&&$('#fusion-mode').value==='smooth'&&!!$('#match-exposure-check')?.checked,preview,format:$('#export-format').value,feather:Number($('#feather-input').value)/100,...(brush?{remove_brush:brush}:{})};
 }
 function composeDraftKey(){return JSON.stringify(composeParams(false));}
 function previewDraftNotice(job){
@@ -667,7 +667,7 @@ async function compose(preview){
 $('#compose-btn').onclick=guarded(()=>compose(false));
 $('#preview-btn').onclick=guarded(()=>compose(true));
 $('#feather-input').oninput=()=>{$('#feather-label').textContent=$('#feather-input').value+'%';updateComposeControls();};
-for(const id of ['align-check','export-format','small-people-check'])$('#'+id).onchange=updateComposeControls;
+for(const id of ['align-check','match-exposure-check','export-format','small-people-check'])if($('#'+id))$('#'+id).onchange=updateComposeControls;
 for(const input of document.querySelectorAll('input[name="mode"]'))input.onchange=()=>{const portrait=$('input[name="mode"]:checked').value==='portrait';$('#protect-check').disabled=portrait;$('#fusion-field').classList.toggle('hidden',portrait);$('#fusion-hint').classList.toggle('hidden',portrait);updateComposeControls();};
 $('#fusion-mode').onchange=updateComposeControls;
 $('#protect-check').onchange=()=>switchRegionPurpose('protect');

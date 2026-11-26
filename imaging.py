@@ -266,6 +266,11 @@ class Composer:
             raise ValueError('请选择连续拖影、清除偶发物体或人物去重影')
         if mode == 'portrait' and fusion != 'smooth':
             raise ValueError('运动处理仅用于长曝光')
+        match_exposure = params.get('match_exposure', False)
+        if type(match_exposure) is not bool:
+            raise ValueError('曝光匹配选项须为布尔值')
+        if match_exposure and (mode != 'long' or fusion != 'smooth'):
+            raise ValueError('帧间曝光和白平衡匹配目前只用于计算长曝光的连续拖影')
         if output_format == 'tiff16' and (mode != 'long' or fusion != 'smooth'):
             raise ValueError('原尺寸 16 位 TIFF 目前只用于计算长曝光的连续拖影')
         if fusion == 'clean' and len(ids) < 5:
@@ -351,7 +356,7 @@ class Composer:
                 raise ValueError('静态细节区过大，请只框选一处车架、墙面或建筑（不超过画面四分之一）')
         params = {'ids':list(ids),'mode':mode,'align':align,'preview':preview,
                   'format':'jpg' if preview or output_format == 'jpeg' else output_format,
-                  'feather':feather,'roi':roi,'protect_roi':protect_roi,'inputs':assets,'fusion':fusion,'shadow_cleanup':shadow_cleanup,'remove_people':remove_people,'small_people':small_people,'preserve_motion':preserve_motion,'clean_roi':clean_roi,'detail_roi':detail_roi,
+                  'feather':feather,'roi':roi,'protect_roi':protect_roi,'match_exposure':match_exposure,'inputs':assets,'fusion':fusion,'shadow_cleanup':shadow_cleanup,'remove_people':remove_people,'small_people':small_people,'preserve_motion':preserve_motion,'clean_roi':clean_roi,'detail_roi':detail_roi,
                   'comparison_reference':'png_output','input_resampling':'linear_area_v1','version':'0.4.62'}
         if brush is not None:
             params['remove_brush'] = brush
@@ -493,6 +498,10 @@ class Composer:
                         verify_every_frame=bool(masker or brush))
             candidate = None
             alignment_failures = []
+            exposure_reference = None
+            if params.get('match_exposure'):
+                from exposure_match import sample as exposure_sample
+                exposure_reference = exposure_sample(acc)
             for index, aid in enumerate(ids[1:], 1):
                 im = load(index)
                 im_linear = None
@@ -600,6 +609,12 @@ class Composer:
                                 if coverage_weight is not None:
                                     coverage_weight += valid
                     else:
+                        if exposure_reference is not None:
+                            from exposure_match import apply as apply_gains, channel_gains, sample as exposure_sample
+                            gains, match_report = channel_gains(exposure_reference, exposure_sample(im), valid[::4, ::4])
+                            if gains is not None:
+                                apply_gains(im, gains)
+                            report['exposure_match'] = match_report
                         im *= valid[..., None]
                         acc += im
                     count += valid
@@ -645,6 +660,12 @@ class Composer:
                 else:
                     blended = acc / count[..., None]
                     del acc
+                if exposure_reference is not None:
+                    fusion_report['exposure_match'] = {
+                        'method': 'per-channel median gain on static background, ±1 EV limit',
+                        'frames_adjusted': sum(1 for r in reports if r.get('exposure_match', {}).get('applied')),
+                        'frames_left_unchanged': [i for i, r in enumerate(reports) if r.get('exposure_match') and not r['exposure_match'].get('applied')]}
+                    exposure_reference = None
                 if masker or brush:
                     fusion_report['exclusion_sampling'] = 'linear_positive_coverage_v1'
                 if masker:
