@@ -8,12 +8,17 @@ import compose_decode
 from core import Library,digest
 from imaging import Composer,read_rgb
 
-def fake_sips_factory(rgb,orientation_tag=1):
+def fake_sips_factory(rgb,orientation_tag=1,calls=None):
+ """Mimic sips: `-g` prints stored size (no orientation); PNG output keeps EXIF 274."""
  def fake(cmd,**kwargs):
+  if calls is not None:calls.append(cmd)
   if '-g' in cmd:
    h,w=rgb.shape[:2]
-   return subprocess.CompletedProcess(cmd,0,stdout='/x\n  pixelWidth: %d\n  pixelHeight: %d\n  orientation: %d\n'%(w,h,orientation_tag),stderr='')
-  out=Path(cmd[cmd.index('--out')+1]);Image.fromarray(rgb).save(out);return subprocess.CompletedProcess(cmd,0,b'',b'')
+   return subprocess.CompletedProcess(cmd,0,stdout='/x\n  pixelWidth: %d\n  pixelHeight: %d\n'%(w,h),stderr='')
+  out=Path(cmd[cmd.index('--out')+1]);image=Image.fromarray(rgb)
+  if '-Z' in cmd:image.thumbnail((int(cmd[cmd.index('-Z')+1]),)*2)
+  exif=Image.Exif();exif[274]=orientation_tag;image.save(out,exif=exif.tobytes())
+  return subprocess.CompletedProcess(cmd,0,b'',b'')
  return fake
 
 class ComposeDecodeTests(unittest.TestCase):
@@ -28,26 +33,39 @@ class ComposeDecodeTests(unittest.TestCase):
   for name in ('a.CR3','a.NEF','a.mp4','a.dng'):self.assertFalse(compose_decode.supported(name))
   self.assertEqual(compose_decode.format_family('x.HIF'),compose_decode.format_family('y.heic'))
   self.assertNotEqual(compose_decode.format_family('x.ARW'),compose_decode.format_family('y.jpg'))
- def test_arw_uses_libraw_with_fixed_settings_and_half_size_for_previews(self):
+ def test_arw_without_system_decoder_uses_libraw_and_half_size_for_previews(self):
   p=self.touch('DSC1.ARW');calls=[]
   def fake_rgb(path,half):calls.append(half);return self.rgb
-  with patch.object(compose_decode,'_rawpy_rgb',side_effect=fake_rgb),patch.object(compose_decode,'_rawpy_size',return_value=(6000,4000)):
+  with patch.object(compose_decode,'_sips',return_value=None),patch.object(compose_decode,'_rawpy_rgb',side_effect=fake_rgb),patch.object(compose_decode,'_rawpy_size',return_value=(6000,4000)):
    self.assertEqual(read_rgb(p,1400).shape[:2],(40,60))
    self.assertEqual(read_rgb(p,4000).shape[:2],(40,60))
+   self.assertEqual(compose_decode.oriented_size(p),(6000,4000))
   self.assertEqual(calls,[True,False])
- def test_arw_falls_back_to_system_decoder_when_libraw_cannot_read(self):
-  p=self.touch('DSC2.ARW')
-  with patch.object(compose_decode,'_rawpy_size',side_effect=RuntimeError('unsupported camera')), \
-       patch.object(compose_decode,'_sips',return_value='/usr/bin/sips'), \
-       patch.object(compose_decode.subprocess,'run',side_effect=fake_sips_factory(self.rgb)) as run:
+ def test_unsupported_camera_without_system_decoder_names_the_file(self):
+  p=self.touch('DSC9.ARW')
+  with patch.object(compose_decode,'_sips',return_value=None),patch.object(compose_decode,'_rawpy_size',side_effect=RuntimeError('unsupported camera')):
+   with self.assertRaisesRegex(ValueError,'DSC9.ARW'):read_rgb(p,4000)
+ def test_arw_on_macos_uses_system_decoder_first(self):
+  p=self.touch('DSC2.ARW');calls=[]
+  with patch.object(compose_decode,'_sips',return_value='/usr/bin/sips'), \
+       patch.object(compose_decode,'_rawpy_rgb',side_effect=AssertionError('LibRaw must not run')), \
+       patch.object(compose_decode.subprocess,'run',side_effect=fake_sips_factory(self.rgb,calls=calls)):
    self.assertTrue(np.array_equal(read_rgb(p,4000),self.rgb))
    self.assertEqual(compose_decode.oriented_size(p),(60,40))
-  self.assertEqual(run.call_args_list[0][0][0][:4],['/usr/bin/sips','-s','format','png'])
- def test_heif_uses_system_decoder_and_orientation_swaps_size(self):
+  self.assertEqual(calls[0][:4],['/usr/bin/sips','-s','format','png'])
+ def test_tagged_heif_orientation_is_read_from_decoder_output(self):
   p=self.touch('IMG.HIF')
   with patch.object(compose_decode,'_sips',return_value='/usr/bin/sips'), \
        patch.object(compose_decode.subprocess,'run',side_effect=fake_sips_factory(self.rgb,6)):
    self.assertEqual(compose_decode.oriented_size(p),(40,60))
+   decoded=read_rgb(p,4000)
+  self.assertEqual(decoded.shape[:2],(60,40))
+  self.assertTrue(np.array_equal(decoded,np.rot90(self.rgb,-1)))
+ def test_untagged_heif_keeps_size(self):
+  p=self.touch('IMG.HEIC')
+  with patch.object(compose_decode,'_sips',return_value='/usr/bin/sips'), \
+       patch.object(compose_decode.subprocess,'run',side_effect=fake_sips_factory(self.rgb)):
+   self.assertEqual(compose_decode.oriented_size(p),(60,40))
    self.assertTrue(np.array_equal(read_rgb(p,4000),self.rgb))
  def test_missing_system_decoder_gives_clear_message_and_original_is_untouched(self):
   p=self.touch('IMG.HEIC');before=digest(p)
@@ -71,7 +89,7 @@ class ComposerFormatTests(unittest.TestCase):
    (aid,digest(p),p.name,str(p),p.stat().st_size,'','','generated format control','raw','disabled'));return aid
  def test_arw_burst_composes_and_original_bytes_are_unchanged(self):
   ids=[self.add('DSC%d.ARW'%i) for i in range(3)];paths=[Path(self.lib.asset(i)['path']) for i in ids];before=[digest(p) for p in paths]
-  with patch.object(compose_decode,'_rawpy_rgb',return_value=self.rgb),patch.object(compose_decode,'_rawpy_size',return_value=(64,48)):
+  with patch.object(compose_decode,'_sips',return_value=None),patch.object(compose_decode,'_rawpy_rgb',return_value=self.rgb),patch.object(compose_decode,'_rawpy_size',return_value=(64,48)):
    jid=self.comp.submit(dict(ids=ids,align=False,format='png',preview=True));deadline=time.monotonic()+30
    while time.monotonic()<deadline:
     row=self.lib.rows('SELECT * FROM jobs WHERE id=?',(jid,))[0]
@@ -80,7 +98,7 @@ class ComposerFormatTests(unittest.TestCase):
   self.assertEqual(row['status'],'done',row['error']);self.assertEqual([digest(p) for p in paths],before)
  def test_mixed_formats_are_rejected_before_any_decode(self):
   ids=[self.add('DSC1.ARW'),self.add('DSC1.HIF')]
-  with patch.object(compose_decode,'_rawpy_size',return_value=(64,48)),patch.object(compose_decode,'_sips_size',return_value=(64,48)):
+  with patch.object(compose_decode,'_sips_size',return_value=(64,48)),patch.object(compose_decode,'_sips',return_value='/usr/bin/sips'):
    with self.assertRaisesRegex(ValueError,'同一种格式'):self.comp.submit(dict(ids=ids,align=False,format='png',preview=True))
  def test_unsupported_raw_is_rejected(self):
   ids=[self.add('a.CR3'),self.add('b.CR3')]

@@ -307,6 +307,12 @@ class Composer:
         feather = params.get('feather', 1/12)
         if type(feather) not in (int, float) or not math.isfinite(feather) or not 0 <= feather <= .25:
             raise ValueError('羽化比例须为 0–25%')
+        from compose_decode import format_family, supported
+        if not all(supported(self.lib.asset(aid)['path']) for aid in ids):
+            from compose_decode import UNSUPPORTED_MESSAGE
+            raise ValueError(UNSUPPORTED_MESSAGE)
+        if len({format_family(self.lib.asset(aid)['path']) for aid in ids}) != 1:
+            raise ValueError('请选择同一种格式的一组照片（例如全部 ARW 或全部 JPEG），混合格式的色调不一致')
         assets = []
         dimensions = []
         for aid in ids:
@@ -316,9 +322,6 @@ class Composer:
                 raise ValueError(UNSUPPORTED_MESSAGE)
             dimensions.append(oriented_size(a['path']))
             assets.append({'id':aid,'name':a['name'],'sha':a['sha']})
-        from compose_decode import format_family
-        if len({format_family(self.lib.asset(aid)['path']) for aid in ids}) != 1:
-            raise ValueError('请选择同一种格式的一组照片（例如全部 ARW 或全部 JPEG），混合格式的色调不一致')
         if len(set(dimensions)) != 1:
             raise ValueError('照片尺寸或 EXIF 方向不一致，请选择同一组照片')
         if brush:

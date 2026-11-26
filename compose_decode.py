@@ -1,11 +1,11 @@
 """Decode composition inputs (JPEG/PNG/TIFF, HEIF and Sony ARW) into oriented sRGB.
 
-Originals are only read. RAW files go through LibRaw (rawpy) with fixed,
-frame-independent settings so every frame in a burst gets the same tone curve:
-camera white balance, no auto-brightening, sRGB primaries and the sRGB-like
-gamma. When LibRaw cannot read a file (for example a camera newer than the
-bundled LibRaw) and on all HEIF files, macOS ImageIO is used through ``sips``
-to write a temporary PNG, which is then read with its embedded profile.
+Originals are only read. On macOS, HEIF and ARW are decoded by the system
+(ImageIO through ``sips``) into a temporary PNG that keeps the colour profile
+and orientation tag; macOS supports newer bodies such as the ILCE-7M5 that the
+bundled LibRaw 0.22 does not. Without a system decoder, ARW goes through
+LibRaw (rawpy) with fixed, frame-independent settings: camera white balance,
+no auto-brightening, sRGB primaries and the sRGB tone curve.
 """
 from __future__ import annotations
 
@@ -42,13 +42,14 @@ def _sips():
     return tool
 
 
-def _sips_to_png(path, directory):
+def _sips_to_png(path, directory, max_side=None):
     tool = _sips()
     if tool is None:
         raise ValueError('这台电脑无法解码此 HEIF/RAW 文件（需要 macOS 系统解码器），请先导出为 TIFF 或 JPEG')
     out = Path(directory) / 'decoded.png'
     try:
-        subprocess.run([tool, '-s', 'format', 'png', str(path), '--out', str(out)],
+        resize = ['-Z', str(int(max_side))] if max_side else []
+        subprocess.run([tool, '-s', 'format', 'png', *resize, str(path), '--out', str(out)],
                        check=True, capture_output=True, timeout=SIPS_TIMEOUT)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as error:
         raise ValueError('系统解码器无法读取 %s，请确认文件完整，或先导出为 TIFF 后重试' % Path(path).name) from error
@@ -79,7 +80,7 @@ def _sips_size(path):
     if tool is None:
         raise ValueError('这台电脑无法读取此 HEIF/RAW 文件的尺寸（需要 macOS 系统解码器）')
     try:
-        result = subprocess.run([tool, '-g', 'pixelWidth', '-g', 'pixelHeight', '-g', 'orientation', str(path)],
+        result = subprocess.run([tool, '-g', 'pixelWidth', '-g', 'pixelHeight', str(path)],
                                 check=True, capture_output=True, text=True, timeout=30)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as error:
         raise ValueError('系统解码器无法读取 %s 的尺寸' % Path(path).name) from error
@@ -91,7 +92,13 @@ def _sips_size(path):
         w, h = int(values['pixelWidth']), int(values['pixelHeight'])
     except (KeyError, ValueError) as error:
         raise ValueError('系统解码器没有返回 %s 的尺寸' % Path(path).name) from error
-    return (h, w) if values.get('orientation') in ('5', '6', '7', '8') else (w, h)
+    # `sips -g orientation` prints <nil> for HEIF even when the file is tagged,
+    # so read the tag the decoder itself carries into a tiny PNG.
+    with tempfile.TemporaryDirectory(prefix='photodock-probe-') as directory:
+        probe = _sips_to_png(path, directory, max_side=64)
+        with Image.open(probe) as image:
+            orientation = image.getexif().get(274, 1)
+    return (h, w) if orientation in (5, 6, 7, 8) else (w, h)
 
 
 def oriented_size(path):
@@ -103,13 +110,14 @@ def oriented_size(path):
             if source.getexif().get(274, 1) in (5, 6, 7, 8):
                 size = (size[1], size[0])
         return size
-    if suffix in RAW:
-        try:
-            return _rawpy_size(path)
-        except Exception:
-            return _sips_size(path)
     if suffix in HEIF:
         return _sips_size(path)
+    if suffix in RAW:
+        # macOS knows newer bodies (e.g. ILCE-7M5) that the bundled LibRaw
+        # does not; LibRaw is only used where no system decoder exists.
+        if _sips() is not None:
+            return _sips_size(path)
+        return _rawpy_size(path)
     raise ValueError(UNSUPPORTED_MESSAGE)
 
 
@@ -119,18 +127,18 @@ def open_srgb(path, max_side=None):
     if suffix in PLAIN:
         with Image.open(path) as src:
             return srgb_image(src, None)
-    if suffix in RAW:
+    if suffix in RAW and _sips() is None:
         try:
             half = False
             if max_side is not None:
                 w, h = _rawpy_size(path)
                 half = max(w, h) >= 2 * max_side
             return Image.fromarray(_rawpy_rgb(path, half))
-        except ImportError:
-            pass
-        except Exception:
-            pass  # Fall back to the system decoder (newer camera models).
-    elif suffix not in HEIF:
+        except ImportError as error:
+            raise ValueError('这台电脑没有 RAW 解码器，请先导出为 TIFF 或 JPEG') from error
+        except Exception as error:
+            raise ValueError('无法解码 %s（相机型号可能尚不受支持），请先导出为 TIFF 后重试' % Path(path).name) from error
+    if suffix not in RAW + HEIF:
         raise ValueError(UNSUPPORTED_MESSAGE)
     with tempfile.TemporaryDirectory(prefix='photodock-decode-') as directory:
         decoded = _sips_to_png(path, directory)
