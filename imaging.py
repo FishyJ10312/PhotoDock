@@ -677,7 +677,8 @@ class Composer:
                     blended=mean
                     del mean,acc,mask
                 if params['protect_roi']:
-                    protect_reference(blended, ref, params['protect_roi'], params['feather'], ref_linear)
+                    protect_reference(blended, ref, params['protect_roi'], params['feather'],
+                                      **({'ref_linear': ref_linear} if ref_linear is not None else {}))
                     ref_linear = None
                 if detail is not None:
                     fusion_report['static_detail_region']=detail.finish(blended)
