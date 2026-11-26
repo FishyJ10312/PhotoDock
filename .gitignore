@@ -70,3 +70,6 @@ qa/sony-sdk-feasibility/
 qa/**/sources/
 qa/**/private/
 qa/**/data/
+
+# Locally built Vision helper (binary, rebuild with native/build-vision-faces.sh)
+native/PhotoDockVisionFaces
