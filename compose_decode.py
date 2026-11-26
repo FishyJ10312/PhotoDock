@@ -146,3 +146,96 @@ def open_srgb(path, max_side=None):
             image = srgb_image(src, None)
             image.load()
             return image
+
+
+# ---- Full-size, high bit depth path (16-bit TIFF export) ----
+
+def _png_bit_depth(path):
+    with open(path, 'rb') as stream:
+        head = stream.read(26)
+    return head[24] if head[:8] == b'\x89PNG\r\n\x1a\n' and len(head) >= 25 else 8
+
+
+def _is_16bit(path, image):
+    if image.format == 'PNG':
+        return _png_bit_depth(path) == 16
+    if image.format == 'TIFF':
+        bits = getattr(image, 'tag_v2', {}).get(258, ())
+        bits = bits if isinstance(bits, tuple) else (bits,)
+        return any(b == 16 for b in bits)
+    return False
+
+
+def _orient(array, orientation):
+    # EXIF orientation -> pixel transform, matching ImageOps.exif_transpose.
+    if orientation == 2: return array[:, ::-1]
+    if orientation == 3: return array[::-1, ::-1]
+    if orientation == 4: return array[::-1]
+    if orientation == 5: return np.swapaxes(array, 0, 1)
+    if orientation == 6: return np.rot90(array, -1)
+    if orientation == 7: return np.swapaxes(array, 0, 1)[::-1, ::-1]
+    if orientation == 8: return np.rot90(array, 1)
+    return array
+
+
+def _read_linear_file(path):
+    """Linear sRGB float32 from a PNG/TIFF/JPEG on disk, keeping 16-bit precision."""
+    import cv2
+    from hidepth import to_linear_srgb
+    with Image.open(path) as image:
+        sixteen = _is_16bit(path, image)
+        profile = image.info.get('icc_profile')
+        orientation = image.getexif().get(274, 1)
+        if not sixteen:
+            from imaging import linear
+            rgb = np.asarray(srgb_image(image, None))
+            return linear(rgb)
+    pixels = cv2.imread(str(path), cv2.IMREAD_UNCHANGED | cv2.IMREAD_ANYDEPTH)
+    if pixels is None or pixels.dtype != np.uint16:
+        raise ValueError('无法读取 16 位图像 %s' % Path(path).name)
+    if pixels.ndim == 2:
+        pixels = np.repeat(pixels[..., None], 3, -1)
+    elif pixels.shape[2] == 4:
+        pixels = pixels[..., [2, 1, 0]]
+    else:
+        pixels = pixels[..., ::-1]
+    pixels = np.ascontiguousarray(_orient(pixels, orientation))
+    encoded = pixels.astype(np.float32) / 65535.0
+    del pixels
+    try:
+        return to_linear_srgb(encoded, profile)
+    except ValueError as error:
+        raise ValueError('%s：%s' % (Path(path).name, error)) from error
+
+
+def _resize_linear(lin, max_side):
+    import cv2
+    h, w = lin.shape[:2]
+    if max_side is None or max(w, h) <= max_side:
+        return lin
+    scale = max_side / max(w, h)
+    size = (max(1, round(w * scale)), max(1, round(h * scale)))
+    return cv2.resize(lin, size, interpolation=cv2.INTER_AREA)
+
+
+def open_linear(path, max_side=None):
+    """Oriented linear-light sRGB float32 (HxWx3), at full precision of the source."""
+    suffix = Path(path).suffix.lower()
+    if suffix in PLAIN:
+        return _resize_linear(_read_linear_file(path), max_side)
+    if suffix in RAW and _sips() is None:
+        try:
+            import rawpy
+            with rawpy.imread(str(path)) as raw:
+                rgb = raw.postprocess(use_camera_wb=True, no_auto_bright=True, output_bps=16,
+                                      output_color=rawpy.ColorSpace.sRGB, gamma=(1, 1), user_flip=None)
+        except ImportError as error:
+            raise ValueError('这台电脑没有 RAW 解码器，请先导出为 TIFF 或 JPEG') from error
+        except Exception as error:
+            raise ValueError('无法解码 %s（相机型号可能尚不受支持），请先导出为 TIFF 后重试' % Path(path).name) from error
+        return _resize_linear(rgb.astype(np.float32) / 65535.0, max_side)
+    if suffix not in RAW + HEIF:
+        raise ValueError(UNSUPPORTED_MESSAGE)
+    with tempfile.TemporaryDirectory(prefix='photodock-decode-') as directory:
+        decoded = _sips_to_png(path, directory)
+        return _resize_linear(_read_linear_file(decoded), max_side)

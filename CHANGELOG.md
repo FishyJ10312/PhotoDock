@@ -1,3 +1,10 @@
+# 未发布 — 原尺寸 16 位 TIFF 长曝光
+
+- 成片格式新增“TIFF · 原尺寸 16 位”，用于计算长曝光的连续拖影：不再限制最长边 4000px，按来源原有精度读取（16 位 TIFF/PNG、10 位 HEIF、RAW），线性光 32 位浮点融合，输出 sRGB 16 位无压缩 TIFF 并内嵌 ICC。
+- 16 位来源按其矩阵型 ICC（sRGB、Display P3、Adobe RGB、ProPhoto 等）转换到 sRGB；查找表型配置会明确提示，不猜测。EXIF 方向在像素上应用，输出方向为 1。
+- 浏览器无法显示 16 位 TIFF，另存一份同尺寸 JPEG 用于缩略图和对比；下载仍是 TIFF。
+- 清除偶发物体、人物去重影和合照救片仍为 8 位、最长边 4000px。
+
 # 未发布 — 合成支持 HEIF 和 Sony ARW
 
 - 计算长曝光和合照救片可直接选 HEIF（.HEIC/.HEIF/.HIF）和 Sony ARW。macOS 上由系统解码器读取（保留色彩配置和方向），因为随包 LibRaw 0.22 不认识 ILCE-7M5，而 macOS 支持；没有系统解码器时 ARW 用 LibRaw 固定参数解码（相机白平衡、不自动提亮）。

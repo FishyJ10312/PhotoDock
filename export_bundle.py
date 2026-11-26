@@ -7,7 +7,7 @@ from PIL import Image
 from core import atomic_json, sync_directory
 
 
-def save_export_bundle(root, job_id, pixels, reference, recipe, options, profile):
+def save_export_bundle(root, job_id, pixels, reference, recipe, options, profile, display=None):
     root = Path(root)
     destination = root / job_id
     # Never replace an existing export or follow a pre-existing symlink.
@@ -15,13 +15,20 @@ def save_export_bundle(root, job_id, pixels, reference, recipe, options, profile
         raise FileExistsError('导出位置已存在，本次未覆盖任何文件')
     with tempfile.TemporaryDirectory(prefix='.export-', dir=root) as directory:
         stage = Path(directory)
-        output = stage / (job_id + '.' + recipe['format'])
+        output = stage / (job_id + '.' + ('tif' if options.get('format') == 'TIFF16' else recipe['format']))
         reference_path = stage / (job_id + '.reference.png')
-        for path, array, settings in [(output, pixels, options),
-                                      (reference_path, reference, {'format':'PNG'})]:
+        files = [(output, pixels, options), (reference_path, reference, {'format':'PNG'})]
+        if display is not None:
+            # Browsers cannot show 16-bit TIFF; thumbnails and comparison use this.
+            files.append((stage / (job_id + '.display.jpg'), display, {'format':'JPEG','quality':95,'subsampling':0}))
+        for path, array, settings in files:
             with path.open('xb') as stream:
-                with Image.fromarray(array) as image:
-                    image.save(stream, icc_profile=profile, **settings)
+                if settings.get('format') == 'TIFF16':
+                    from hidepth import write_tiff16
+                    write_tiff16(stream, array, profile)
+                else:
+                    with Image.fromarray(array) as image:
+                        image.save(stream, icc_profile=profile, **settings)
                 stream.flush()
                 os.fsync(stream.fileno())
         atomic_json(output.with_suffix('.json'), recipe)
