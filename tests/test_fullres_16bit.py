@@ -34,6 +34,20 @@ class HiDepthUnitTests(unittest.TestCase):
   self.assertLess(np.abs(hidepth.to_linear_srgb(x,SRGB)-hidepth.srgb_decode(x)).max(),1e-3)
   self.assertLess(np.abs(hidepth.to_linear_srgb(x,gamma22_profile())-x**2.2).max(),2e-3)
   with self.assertRaisesRegex(ValueError,'色彩配置'):hidepth.to_linear_srgb(x,b'junk'*40)
+ def test_profile_conversion_ignores_spurious_fp_flags_but_rejects_nonfinite(self):
+  import warnings
+  profile=ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
+  data=np.random.default_rng(1).random((300,8,3))
+  with warnings.catch_warnings():
+   warnings.simplefilter('error')
+   with np.errstate(all='raise'):hidepth.to_linear_srgb(data,profile)
+  curves,matrix=hidepth.profile_to_linear_srgb(profile)
+  bad=lambda p:(curves,matrix*np.nan)
+  orig=hidepth.profile_to_linear_srgb
+  try:
+   hidepth.profile_to_linear_srgb=bad
+   with self.assertRaises(hidepth.UnsupportedProfile):hidepth.to_linear_srgb(data,profile)
+  finally:hidepth.profile_to_linear_srgb=orig
  def test_encode16_inverts_decode(self):
   lin=np.linspace(0,1,4097,dtype=np.float32)[None,:,None].repeat(3,2)
   back=hidepth.srgb_decode(hidepth.encode16(lin).astype(np.float64)/65535)

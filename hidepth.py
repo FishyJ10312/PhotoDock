@@ -109,7 +109,13 @@ def to_linear_srgb(encoded, profile=None, rows=256):
         tile = encoded[y:y + rows].astype(np.float64)
         if profile:
             lin = np.stack([curves[c](tile[..., c]) for c in range(3)], -1)
-            out[y:y + rows] = lin @ matrix.T
+            # macOS Accelerate can raise spurious floating-point flags from
+            # matmul on finite input; check the result instead of the flags.
+            with np.errstate(all='ignore'):
+                converted = lin @ matrix.T
+            if not np.isfinite(converted).all():
+                raise UnsupportedProfile('输入色彩配置转换出现无效数值')
+            out[y:y + rows] = converted
         else:
             out[y:y + rows] = srgb_decode(tile)
     return out
