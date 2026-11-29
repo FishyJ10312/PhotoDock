@@ -54,6 +54,19 @@ class ComposerExposureTests(unittest.TestCase):
   recipe=json.loads(Path(matched['output']).with_suffix('.json').read_text())
   self.assertEqual(recipe['fusion_report']['exposure_match']['frames_adjusted'],3)
   np.testing.assert_allclose(recipe['alignment'][1]['exposure_match']['gains'],factors[1],rtol=.02)
+ def test_frame_beyond_match_range_is_left_out_and_reported(self):
+  # Public HDR+ bursts: the last frame is ~+2 EV. It must not be averaged in unmatched.
+  ref=scene();factors=[1,1.1,.95,.3]
+  ids=[self.add('o%d.png'%i,np.clip(ref*f,0,1)) for i,f in enumerate(factors)]
+  row=self.run_job(ids,match_exposure=True);self.assertEqual(row['status'],'done',row['error'])
+  out=linear(np.array(Image.open(row['output'])));target=linear(np.array(Image.open(Path(self.tmp.name)/'o0.png')))
+  self.assertLess(np.abs(out-target).mean(),.004)
+  recipe=json.loads(Path(row['output']).with_suffix('.json').read_text());report=recipe['fusion_report']['exposure_match']
+  self.assertEqual(report['frames_adjusted'],2);self.assertEqual(report['frames_excluded'],[3]);self.assertEqual(report['frames_left_unchanged'],[])
+  frame=recipe['alignment'][3]['exposure_match'];self.assertTrue(frame['excluded']);self.assertLess(frame['ev'],-1.5)
+ def test_every_other_frame_beyond_range_fails_clearly(self):
+  ref=scene();ids=[self.add('x%d.png'%i,np.clip(ref*f,0,1)) for i,f in enumerate([1,.3])]
+  row=self.run_job(ids,match_exposure=True);self.assertEqual(row['status'],'error');self.assertIn('第 2 张',row['error']);self.assertIn('1 EV',row['error'])
  def test_option_scope(self):
   ids=[self.add('s%d.png'%i,scene(i)) for i in range(5)]
   with self.assertRaisesRegex(ValueError,'连续拖影'):self.comp.submit(dict(ids=ids,fusion='clean',match_exposure=True))

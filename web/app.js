@@ -34,7 +34,11 @@
    return '已用其他照片的真实像素替换 '+reports.length+' 处。'+(flagged.length?flagged.map(({r,i})=>(Number.isInteger(r.person)?'第 '+(r.person+1)+' 人':'区域 '+(i+1))+'：'+r.review.map(k=>reasons[k]||k).join('、')).join('；')+'。请放大到 100% 检查这些位置，必要时换一张来源。':'请放大到 100% 检查发际、领口和背景是否有重影。');
   }
   if(recipe.remove_brush)return '已按确认的画笔选区，从其他照片恢复真实背景。'+(recipe.remove_brush.tracking?'主图选区已追踪到其他来源照片，并叠加各帧手工修正；追踪仍可能漏选或误选，请检查轮架、腿脚与阴影。':'本次使用逐帧手工涂选，未自动追踪；请检查未涂选照片中的同一主体。')+(recipe.preserve_motion?'流水保留实际可见时段的平均。':'')+'背景始终被遮住时会保留原采样，请检查残影。';
-  return recipe.fusion==='deghost'?'人物按主图姿态保留，背景利用一致的帧降噪；未露出的背景不会凭空补出。运动处可能保留主图噪点或拍摄模糊。':recipe.remove_people?'人物从其他帧中移除；背景始终被遮住或模型漏识别时仍可能留下残影。'+(recipe.preserve_motion?'流水由可见背景采样连续叠加；遮挡处有效曝光时间较短。':'')+(recipe.clean_roi?'选区外保留连续拖影。':'')+(recipe.fusion_report?.person_model?.small_people?.boxes_over_limit>0?'人群密集，部分目标未进行额外细化。':'')+'请检查人物边缘、阴影和背景细节。':recipe.fusion==='clean'?'请检查残影：人物若在多数帧遮住同一背景，仍可能留下轮廓或双腿。异常采样比例不是去人成功率；先逐区查看，再决定是否换一组选片。':'';
+  const match=recipe.fusion_report?.exposure_match,frames=Array.isArray(recipe.alignment)?recipe.alignment:[];
+  const ev=i=>{const v=frames[i]?.exposure_match?.ev;return Number.isFinite(v)?'（'+(v>0?'+':'')+v.toFixed(1)+' EV）':'';};
+  const excluded=(match?.frames_excluded||[]).map(i=>'第 '+(i+1)+' 张'+ev(i)).join('、'),unmatched=(match?.frames_left_unchanged||[]).map(i=>'第 '+(i+1)+' 张').join('、');
+  const exposure=(excluded?excluded+'与主图曝光相差超过 1 EV，超出自动匹配范围，未参与合成。':'')+(unmatched?unmatched+'缺少可比较的稳定背景，未做曝光匹配，请检查亮度是否一致。':'');
+  return exposure+(recipe.fusion==='deghost'?'人物按主图姿态保留，背景利用一致的帧降噪；未露出的背景不会凭空补出。运动处可能保留主图噪点或拍摄模糊。':recipe.remove_people?'人物从其他帧中移除；背景始终被遮住或模型漏识别时仍可能留下残影。'+(recipe.preserve_motion?'流水由可见背景采样连续叠加；遮挡处有效曝光时间较短。':'')+(recipe.clean_roi?'选区外保留连续拖影。':'')+(recipe.fusion_report?.person_model?.small_people?.boxes_over_limit>0?'人群密集，部分目标未进行额外细化。':'')+'请检查人物边缘、阴影和背景细节。':recipe.fusion==='clean'?'请检查残影：人物若在多数帧遮住同一背景，仍可能留下轮廓或双腿。异常采样比例不是去人成功率；先逐区查看，再决定是否换一组选片。':'');
  }
  class ComparisonViewer{
   constructor(root){
