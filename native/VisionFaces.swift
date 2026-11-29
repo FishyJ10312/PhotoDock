@@ -51,23 +51,19 @@ for path in images {
     let orientation = CGImagePropertyOrientation(rawValue: raw) ?? .up
     var size = CGSize(width: image.width, height: image.height)
     if [5, 6, 7, 8].contains(raw) { size = CGSize(width: size.height, height: size.width) }
-    // Head pose comes from the face-rectangles request: revision 3 (macOS 12+)
-    // reports continuous yaw/roll and pitch, which the landmarks request leaves
-    // empty or coarse. Landmarks then run on those same faces.
+    // Eye contours come from the landmarks request's own face detection; the
+    // closed-eye thresholds are calibrated on it (running landmarks on other
+    // boxes shifts the openness values). Head pose comes separately from the
+    // face-rectangles request, revision 3 (macOS 12+): continuous yaw/roll
+    // and pitch, which the landmarks request leaves empty or coarse. Faces are
+    // paired by box overlap.
     let rectangles = VNDetectFaceRectanglesRequest()
     if #available(macOS 12.0, *) { rectangles.revision = VNDetectFaceRectanglesRequestRevision3 }
     let landmarks = VNDetectFaceLandmarksRequest()
     let quality = VNDetectFaceCaptureQualityRequest()
     let handler = VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:])
     do {
-        try handler.perform([rectangles])
-        let found = rectangles.results ?? []
-        if found.isEmpty {
-            results.append(["path": path, "width": Int(size.width), "height": Int(size.height), "faces": []])
-            continue
-        }
-        landmarks.inputFaceObservations = found
-        try handler.perform([landmarks])
+        try handler.perform([rectangles, landmarks])
         if let faces = landmarks.results, !faces.isEmpty {
             quality.inputFaceObservations = faces
             try handler.perform([quality])

@@ -43,6 +43,12 @@ class PlanTests(unittest.TestCase):
   self.assertEqual(p['recommended_frame'],4);self.assertEqual(p['usable_frames'],[4]);self.assertEqual(p['frames'],[0,1,2,3,4])
   images=images[:4]
   self.assertEqual(vf.plan(images)[0]['status'],'no_open_source')
+ def test_pose_is_compared_with_the_main_face(self):
+  # A whole group at 3/4 profile (measured yaw -0.72..-0.84) can still swap faces.
+  main=dict(face(.3,.3,left=.05,right=.05),yaw=-.84,pitch=.0)
+  similar=dict(face(.3,.3),yaw=-.73,pitch=.05);frontal=dict(face(.3,.3,quality=.9),yaw=.0,pitch=.0)
+  p=vf.plan([{'faces':[main]},{'faces':[frontal]},{'faces':[similar]}])[0]
+  self.assertEqual(p['usable_frames'],[2]);self.assertEqual(p['recommended_frame'],2)
  def test_face_region_stays_inside_frame(self):
   r=vf.face_region([.0,.0,.2,.2],100,100);self.assertEqual(r[:2],[0.,0.]);self.assertTrue(all(0<=v<=1 for v in r))
 

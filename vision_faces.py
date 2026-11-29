@@ -26,8 +26,13 @@ TIMEOUT = 120
 # replaced automatically.
 CLOSED_EYE = .17
 OPEN_EYE = .22
-# A source face turned or tilted this far (radians) is not recommended: Vision
-# reads a lowered head as open eyes, and the pasted face would not match.
+# A source face must be turned like the main face (radians, Vision head pose),
+# or the pasted face would not match the body. Measured 2026-11-29: a whole
+# group at 3/4 profile sat at yaw -0.72..-0.84, so the limit is relative to
+# the main face, not absolute. Without the main face's pose an absolute limit
+# applies. Eyes looking down with a level head are caught by the eye state,
+# not by pitch.
+MAX_POSE_DIFFERENCE = .25
 MAX_SOURCE_PITCH = .35
 MAX_SOURCE_YAW = .5
 
@@ -97,17 +102,23 @@ def eyes_closed(face):
     return None if state is None else state == 'closed'
 
 
-def _pose_ok(face):
+def _pose_ok(face, main=None):
     for key, limit in (('pitch', MAX_SOURCE_PITCH), ('yaw', MAX_SOURCE_YAW)):
         value = face.get(key)
-        if isinstance(value, (int, float)) and abs(value) > limit:
+        if not isinstance(value, (int, float)):
+            continue
+        reference = (main or {}).get(key)
+        if isinstance(reference, (int, float)):
+            if abs(value - reference) > MAX_POSE_DIFFERENCE:
+                return False
+        elif abs(value) > limit:
             return False
     return True
 
 
-def usable_source(face):
-    """Clearly open eyes and a face turned towards the camera."""
-    return eye_state(face) == 'open' and _pose_ok(face)
+def usable_source(face, main=None):
+    """Clearly open eyes, and a head turned like the main face (or towards the camera)."""
+    return eye_state(face) == 'open' and _pose_ok(face, main)
 
 
 def _score(face):
@@ -136,7 +147,7 @@ def plan(images, min_iou=.3):
             if best is not None and _iou(face['box'], best['box']) >= min_iou:
                 candidates.append({'frame': frame, 'face': best})
         state = eye_state(face)
-        usable = sorted((c for c in candidates if usable_source(c['face'])),
+        usable = sorted((c for c in candidates if usable_source(c['face'], face)),
                         key=lambda c: _score(c['face']), reverse=True)
         best = usable[0]['frame'] if usable else None
         recommend = suggest = None
