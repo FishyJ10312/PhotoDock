@@ -74,6 +74,7 @@ for path in images {
         ]
         if let yaw = face.yaw { item["yaw"] = yaw.doubleValue }
         if let roll = face.roll { item["roll"] = roll.doubleValue }
+        if #available(macOS 12.0, *), let pitch = face.pitch { item["pitch"] = pitch.doubleValue }
         if index < scored.count, let q = scored[index].faceCaptureQuality { item["quality"] = Double(q) }
         if let marks = face.landmarks {
             if let left = eyeOpenness(marks.leftEye, box: box, size: size) { item["left_eye"] = left }

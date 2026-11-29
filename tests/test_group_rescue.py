@@ -112,6 +112,51 @@ class GroupRescueJobTests(unittest.TestCase):
                 lib.close()
 
 
+class PlainBackdropTests(GroupRescueJobTests):
+    def test_plain_backdrop_uses_local_alignment_and_skips_unused_frames(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Library(Path(tmp) / 'data')
+            try:
+                face_patch = textured(7, 60, 60)
+                frames = []
+                for n, dx in enumerate((0, 3, 0)):
+                    f = np.full((240, 360, 3), 235, np.uint8)  # studio white: nothing to align on
+                    f[90:150, 150 + dx:210 + dx] = face_patch
+                    if n == 1:
+                        f[110:118, 165 + dx:195 + dx] = 30  # "open eyes" marker only in frame 1
+                    frames.append(f)
+                frames[2][0, 0] = 1  # unused frame, kept distinct for import
+                for n, f in enumerate(frames):
+                    p = lib.root / 'inbox' / f'{n}.png'
+                    Image.fromarray(f).save(p)
+                    lib.enqueue(p, p.name, 'test')
+                lib.pending.join()
+                ids = [a['id'] for a in lib.rows('SELECT id FROM assets ORDER BY created,rowid')]
+                comp = Composer(lib)
+                with mock.patch('imaging.align_to', side_effect=ValueError('有效特征不足')) as align:
+                    row = self.run_job(lib, comp, {'ids': ids, 'mode': 'portrait', 'align': True, 'feather': .05,
+                                                   'replacements': [{'roi': [.35, .3, .65, .7], 'source': 1, 'person': 0}]})
+                self.assertEqual(row['status'], 'done', row['error'])
+                self.assertEqual(align.call_count, 1, 'the unused third frame must not be aligned')
+                recipe = json.loads(Path(row['output']).with_suffix('.json').read_text())
+                rep = recipe['fusion_report']['replacements'][0]
+                self.assertIn('global_alignment_failed', rep['review'])
+                self.assertAlmostEqual(rep['local_shift_px'][0], -3, delta=.6)
+                self.assertEqual(recipe['fusion_report']['seam_review'], [0])
+                self.assertEqual(recipe['fusion_report']['global_alignment_failed_sources'], [1])
+                self.assertEqual([a.get('method') for a in recipe['alignment']], [None, 'whole-frame alignment failed; local face alignment only', 'not used as a replacement source'])
+                out = np.array(Image.open(row['output']))
+                self.assertLess(int(out[114, 180].mean()), 80)  # marker came across, shifted back into place
+            finally:
+                lib.close()
+
+    def test_legacy_portrait_alignment_failure_suggests_turning_alignment_off(self):
+        from imaging import AlignmentFramesFailed
+        error = AlignmentFramesFailed([{'index': 1, 'id': 'b', 'name': 'b.jpg', 'reason': '有效特征不足'}], 2, {'mode': 'portrait'})
+        self.assertIn('关闭“对齐轻微相机抖动”', str(error))
+        self.assertNotIn('不足 2 张', str(error))
+
+
 class AnalyseAssetsTests(unittest.TestCase):
     def test_summary_and_validation(self):
         lib = mock.Mock()
@@ -123,7 +168,7 @@ class AnalyseAssetsTests(unittest.TestCase):
         with mock.patch.object(vision_faces, 'analyse', return_value=images) as run:
             result = vision_faces.analyse_assets(lib, ['a', 'b'])
         run.assert_called_once_with(['/x/a.jpg', '/x/b.jpg'])
-        self.assertEqual(result['summary'], {'faces': 2, 'closed': 1, 'replaceable': 1, 'no_open_source': 0})
+        self.assertEqual(result['summary'], {'faces': 2, 'closed': 1, 'replaceable': 1, 'uncertain': 0, 'no_open_source': 0})
         self.assertEqual(result['people'][0]['recommended_frame'], 1)
         for bad in (['a'], ['a', 'a'], None, ['a'] * 11):
             with self.assertRaises(ValueError):

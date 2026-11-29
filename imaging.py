@@ -152,9 +152,12 @@ class AlignmentFramesFailed(ValueError):
         self.can_exclude = params.get('mode') == 'long' and remaining >= minimum
         names = '、'.join('第 %d 张（%s）' % (f['index'] + 1, f['name'] or f['id']) for f in failures[:5])
         more = ' 等 %d 张' % len(failures) if len(failures) > 5 else ''
-        tail = ('可在处理记录中逐张 100% 查看，确认后从选片中排除再重新计算；草稿和其他设置保留。'
-                if self.can_exclude else
-                '排除后剩余照片不足 %d 张，请补拍或更换来源后重试。' % minimum)
+        if self.can_exclude:
+            tail = '可在处理记录中逐张 100% 查看，确认后从选片中排除再重新计算；草稿和其他设置保留。'
+        elif params.get('mode') == 'portrait':
+            tail = '背景是纯色或纹理很少时，可关闭“对齐轻微相机抖动”后重试；也可以先检测闭眼，用多张替换（会逐张脸单独对齐）。'
+        else:
+            tail = '排除后剩余照片不足 %d 张，请补拍或更换来源后重试。' % minimum
         super().__init__('%s%s无法与主图对齐：%s。%s' % (names, more, failures[0]['reason'].rstrip('。'), tail))
 
 
@@ -510,7 +513,13 @@ class Composer:
             if params.get('match_exposure'):
                 from exposure_match import sample as exposure_sample
                 exposure_reference = exposure_sample(acc)
+            rescue_unaligned = set()
             for index, aid in enumerate(ids[1:], 1):
+                if params.get('replacements') and not any(r['source'] == index for r in params['replacements']):
+                    # Group rescue reads only the frames it takes faces from.
+                    reports.append({'method': 'not used as a replacement source'})
+                    matrices.append(None)
+                    continue
                 im = load(index)
                 im_linear = None
                 if high_depth:
@@ -530,6 +539,20 @@ class Composer:
                             linear_source=im_linear,**perspective_options)
                         im_linear = None
                     except ValueError as error:
+                        if params.get('replacements'):
+                            # Plain backdrops give whole-frame alignment nothing
+                            # to hold on to; each face is still placed by its own
+                            # local shift and the result is marked for review.
+                            report = {'method': 'whole-frame alignment failed; local face alignment only',
+                                      'reason': str(error)}
+                            valid, mat = np.ones((h, w), bool), None
+                            rescue_unaligned.add(index)
+                            reports.append(report)
+                            matrices.append(mat)
+                            rescue_sources[index] = (linear(im), valid)
+                            del source_rgb, im_linear
+                            self.control.checkpoint(jid)
+                            continue
                         # Keep checking the remaining frames so the user sees
                         # every unalignable source at once; nothing is fused.
                         alignment_failures.append({'index':index,'id':aid,
@@ -723,12 +746,14 @@ class Composer:
             elif params.get('replacements'):
                 from group_rescue import replace_regions
                 rescued, replacement_reports = replace_regions(linear(ref), rescue_sources, params['replacements'],
-                                                               params['feather'], region_mask, encode)
+                                                               params['feather'], region_mask, encode,
+                                                               unaligned=rescue_unaligned)
                 rescue_sources.clear()
                 fusion_report = {'method': 'per-region real-pixel replacement with local alignment and ring colour match',
                                  'replacements': replacement_reports,
                                  'seam_review': [r['person'] if 'person' in r else i
-                                                 for i, r in enumerate(replacement_reports) if r['seam_ok'] is False]}
+                                                 for i, r in enumerate(replacement_reports) if r['review']],
+                                 'global_alignment_failed_sources': sorted(rescue_unaligned)}
                 result = encode(rescued)
                 del rescued
             else:

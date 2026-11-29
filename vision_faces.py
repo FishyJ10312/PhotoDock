@@ -18,9 +18,18 @@ from pathlib import Path
 
 HELPER_NAME = 'PhotoDockVisionFaces'
 TIMEOUT = 120
-# Eye height/width from Vision's eye contour. Open adult eyes are typically
-# 0.25–0.45; closed or mid-blink eyes fall well below 0.15.
-CLOSED_EYE = .15
+# Eye height/width from Vision's eye contour. Measured on public group-photo
+# bursts (2026-11-29, 141 labelled faces): closed and squinting eyes overlap
+# between .146 and .154 on the narrower eye, so a single threshold cannot
+# separate them. The mean of both eyes below CLOSED_EYE is "closed"; both eyes
+# at or above OPEN_EYE is "open"; anything between is "uncertain" and is never
+# replaced automatically.
+CLOSED_EYE = .17
+OPEN_EYE = .22
+# A source face turned or tilted this far (radians) is not recommended: Vision
+# reads a lowered head as open eyes, and the pasted face would not match.
+MAX_SOURCE_PITCH = .35
+MAX_SOURCE_YAW = .5
 
 
 def helper_path():
@@ -66,56 +75,86 @@ def _iou(a, b):
     return inter / union if union > 0 else 0.
 
 
-def eyes_closed(face):
+def _eyes(face):
     values = [face[k] for k in ('left_eye', 'right_eye') if isinstance(face.get(k), (int, float))]
-    if not values:
+    return values if len(values) == 2 else None
+
+
+def eye_state(face):
+    """'closed', 'open', 'uncertain' (squint or mid-blink) or None (no landmarks)."""
+    eyes = _eyes(face)
+    if eyes is None:
         return None
-    return min(values) < CLOSED_EYE
+    if sum(eyes) / 2 < CLOSED_EYE:
+        return 'closed'
+    if min(eyes) >= OPEN_EYE:
+        return 'open'
+    return 'uncertain'
+
+
+def eyes_closed(face):
+    state = eye_state(face)
+    return None if state is None else state == 'closed'
+
+
+def _pose_ok(face):
+    for key, limit in (('pitch', MAX_SOURCE_PITCH), ('yaw', MAX_SOURCE_YAW)):
+        value = face.get(key)
+        if isinstance(value, (int, float)) and abs(value) > limit:
+            return False
+    return True
+
+
+def usable_source(face):
+    """Clearly open eyes and a face turned towards the camera."""
+    return eye_state(face) == 'open' and _pose_ok(face)
 
 
 def _score(face):
-    """Higher is better: open eyes first, then Vision capture quality."""
-    closed = eyes_closed(face)
-    openness = min([face.get('left_eye', 0) or 0, face.get('right_eye', 0) or 0])
-    return (0 if closed else 1, float(face.get('quality', 0) or 0), openness)
+    """Higher is better among usable sources: capture quality, then openness."""
+    eyes = _eyes(face) or [0, 0]
+    return (float(face.get('quality', 0) or 0), min(eyes))
 
 
 def plan(images, min_iou=.3):
     """Group faces across frames by the main frame (index 0).
 
-    Returns one entry per person in the main frame: the main face, which frames
-    show the same person, whether the main face has closed eyes, and the best
-    source frame. Faces are only matched by position, so frames must already
-    be roughly aligned (a burst on a tripod or handheld with small movement).
+    Returns one entry per person in the main frame: which frames show the same
+    person, the main face's eye state and a recommendation. Only closed eyes
+    are replaced automatically, and only from a frame where the same person has
+    clearly open eyes and faces the camera. Squints are reported as uncertain
+    with a suggested frame for the photographer to check. Faces are matched by
+    position, so frames must already be roughly aligned.
     """
     if not images or 'faces' not in images[0]:
         raise ValueError('主图无法分析人脸')
     people = []
     for person, face in enumerate(images[0]['faces']):
-        candidates = [{'frame': 0, 'face': face}]
+        candidates = []
         for frame, image in enumerate(images[1:], 1):
             best = max(image.get('faces', []), key=lambda f: _iou(face['box'], f['box']), default=None)
             if best is not None and _iou(face['box'], best['box']) >= min_iou:
                 candidates.append({'frame': frame, 'face': best})
-        main_closed = eyes_closed(face)
-        ranked = sorted(candidates, key=lambda c: _score(c['face']), reverse=True)
-        best = ranked[0]
-        # Only swap a face when it fixes something: closed (or unreadable) eyes
-        # in the main frame and clearly open eyes in a source frame.
-        recommend = None
-        if main_closed is not False and best['frame'] != 0 and eyes_closed(best['face']) is False:
-            recommend = best['frame']
-        if main_closed and recommend is None:
-            status = 'no_open_source'
-        elif recommend is not None:
-            status = 'replace'
-        elif main_closed is None:
+        state = eye_state(face)
+        usable = sorted((c for c in candidates if usable_source(c['face'])),
+                        key=lambda c: _score(c['face']), reverse=True)
+        best = usable[0]['frame'] if usable else None
+        recommend = suggest = None
+        if state == 'closed':
+            recommend = best
+            status = 'replace' if best is not None else 'no_open_source'
+        elif state == 'uncertain':
+            suggest = best
+            status = 'uncertain'
+        elif state is None:
+            suggest = best
             status = 'unknown'
         else:
             status = 'ok'
-        people.append({'person': person, 'box': face['box'], 'main_eyes_closed': main_closed,
-                       'frames': [c['frame'] for c in candidates], 'recommended_frame': recommend,
-                       'status': status})
+        people.append({'person': person, 'box': face['box'], 'main_eyes_closed': None if state is None else state == 'closed',
+                       'eye_state': state, 'frames': [0] + [c['frame'] for c in candidates],
+                       'usable_frames': [c['frame'] for c in usable],
+                       'recommended_frame': recommend, 'suggested_frame': suggest, 'status': status})
     return people
 
 
@@ -148,4 +187,5 @@ def analyse_assets(lib, ids):
             'summary': {'faces': len(people),
                         'closed': sum(1 for p in people if p['main_eyes_closed']),
                         'replaceable': sum(1 for p in people if p['status'] == 'replace'),
+                        'uncertain': sum(1 for p in people if p['status'] == 'uncertain'),
                         'no_open_source': sum(1 for p in people if p['status'] == 'no_open_source')}}

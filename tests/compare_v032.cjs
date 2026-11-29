@@ -7,6 +7,9 @@ const {layout,ComparisonViewer,reviewMessage}=context.module.exports;
 const manualReview=reviewMessage({remove_brush:{version:1},preserve_motion:true});
 assert.match(manualReview,/逐帧手工涂选，未自动追踪/);assert.match(manualReview,/流水保留实际可见时段/);
 const trackedReview=reviewMessage({remove_brush:{version:1,tracking:{id:'a'.repeat(32),seed_sha256:'b'.repeat(64)}},preserve_motion:true});
+const rescueReview=reviewMessage({replacements:[{},{}],fusion_report:{replacements:[{person:0,review:[]},{person:2,review:['seam','global_alignment_failed']}]}});
+assert.match(rescueReview,/替换 2 处/);assert.match(rescueReview,/第 3 人：接缝与周围差异较大、整张对齐失败/);assert.doesNotMatch(rescueReview,/第 1 人/);
+assert.match(reviewMessage({replacements:[{}],fusion_report:{replacements:[{review:[]}]}}),/发际、领口/);
 assert.match(trackedReview,/已追踪到其他来源照片/);assert.match(trackedReview,/仍可能漏选或误选/);assert.doesNotMatch(trackedReview,/未自动追踪/);assert.match(trackedReview,/背景始终被遮住时会保留原采样/);
 
 // Both orientations must include all four corners at fit and retain export pixels at 100%.

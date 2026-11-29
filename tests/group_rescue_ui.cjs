@@ -11,6 +11,8 @@ if(name==='recommend'){
  const r=p.replacements(ids);assert.equal(r.length,1);assert.equal(r[0].source,2);assert.equal(r[0].person,0);
  assert.deepEqual(r[0].roi,faceRegion([.1,.2,.1,.1]));assert.equal(p.problem(ids),'');
  assert.match(p.summary(),/3 张人脸，2 人闭眼，其中 1 人/);
+ p.setAnalysis(ids,{people:[...result.people,{person:3,box:[.3,.6,.1,.1],main_eyes_closed:false,eye_state:'uncertain',frames:[0,1],recommended_frame:null,suggested_frame:1,status:'uncertain'}]});
+ assert.equal(p.replacements(ids).length,1,'squint is not replaced automatically');assert.match(p.summary(),/1 人可能眯眼/);
 }else if(name==='choose'){
  const p=new GroupRescuePlan();p.setAnalysis(ids,result);
  assert.equal(p.choose(1,2),false,'frame without that person');assert.equal(p.choose(1,0),true);

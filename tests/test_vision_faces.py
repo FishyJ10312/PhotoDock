@@ -17,14 +17,32 @@ class PlanTests(unittest.TestCase):
   self.assertEqual(people[1]['recommended_frame'],2)
   self.assertEqual(people[1]['frames'],[0,1,2])
  def test_closed_everywhere_is_reported_not_guessed(self):
-  images=[{'faces':[face(.3,.3,left=.05)]},{'faces':[face(.3,.3,right=.02)]}]
+  images=[{'faces':[face(.3,.3,left=.05,right=.05)]},{'faces':[face(.3,.3,left=.04,right=.02)]}]
   self.assertEqual(vf.plan(images)[0]['status'],'no_open_source')
  def test_unmatched_positions_are_not_paired(self):
-  images=[{'faces':[face(.1,.1,left=.05)]},{'faces':[face(.7,.7)]}]
+  images=[{'faces':[face(.1,.1,left=.05,right=.05)]},{'faces':[face(.7,.7)]}]
   p=vf.plan(images)[0];self.assertEqual(p['frames'],[0]);self.assertEqual(p['status'],'no_open_source')
  def test_missing_landmarks_are_unknown(self):
   images=[{'faces':[{'box':[.2,.2,.1,.1]}]},{'faces':[{'box':[.2,.2,.1,.1]}]}]
   self.assertEqual(vf.plan(images)[0]['status'],'unknown')
+ def test_measured_closed_and_squint_values(self):
+  # Values from the 2026-11-29 public group-burst acceptance (S2 P2, S6 P3).
+  self.assertEqual(vf.eye_state({'left_eye':.154,'right_eye':.162}),'closed')
+  self.assertEqual(vf.eye_state({'left_eye':.146,'right_eye':.204}),'uncertain')
+  self.assertEqual(vf.eye_state({'left_eye':.149,'right_eye':.195}),'uncertain')
+  self.assertEqual(vf.eye_state({'left_eye':.25,'right_eye':.3}),'open')
+ def test_squint_is_not_replaced_automatically_but_gets_a_suggestion(self):
+  images=[{'faces':[face(.3,.3,left=.146,right=.204)]},{'faces':[face(.3,.3)]}]
+  p=vf.plan(images)[0]
+  self.assertEqual(p['status'],'uncertain');self.assertIsNone(p['recommended_frame']);self.assertEqual(p['suggested_frame'],1)
+ def test_lowered_or_turned_heads_and_half_open_eyes_are_not_sources(self):
+  down=dict(face(.3,.3,quality=.9),pitch=.6);turned=dict(face(.3,.3,quality=.9),yaw=-.8)
+  half=face(.3,.3,left=.2,right=.3,quality=.9);good=face(.3,.3,quality=.2)
+  images=[{'faces':[face(.3,.3,left=.05,right=.05)]},{'faces':[down]},{'faces':[turned]},{'faces':[half]},{'faces':[good]}]
+  p=vf.plan(images)[0]
+  self.assertEqual(p['recommended_frame'],4);self.assertEqual(p['usable_frames'],[4]);self.assertEqual(p['frames'],[0,1,2,3,4])
+  images=images[:4]
+  self.assertEqual(vf.plan(images)[0]['status'],'no_open_source')
  def test_face_region_stays_inside_frame(self):
   r=vf.face_region([.0,.0,.2,.2],100,100);self.assertEqual(r[:2],[0.,0.]);self.assertTrue(all(0<=v<=1 for v in r))
 

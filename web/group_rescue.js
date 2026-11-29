@@ -50,8 +50,8 @@
   summary(){
    const n=this.people.length;if(!this.ids)return '';
    if(!n)return this.manual.length?'':'没有在主图中找到人脸，可继续手动框选。';
-   const closed=this.people.filter(p=>p.main_eyes_closed).length,none=this.people.filter(p=>p.status==='no_open_source').length;
-   return '主图 '+n+' 张人脸，'+closed+' 人闭眼'+(none?'，其中 '+none+' 人在其他照片中也没有睁眼':'')+'。';
+   const closed=this.people.filter(p=>p.main_eyes_closed).length,none=this.people.filter(p=>p.status==='no_open_source').length,unsure=this.people.filter(p=>p.status==='uncertain').length;
+   return '主图 '+n+' 张人脸，'+closed+' 人闭眼'+(none?'，其中 '+none+' 人在其他照片中没有清楚睁眼的':'')+(unsure?'；另有 '+unsure+' 人可能眯眼，未自动替换，请放大确认':'')+'。';
   }
  }
  const api={GroupRescuePlan,faceRegion,MAX_FRAMES};

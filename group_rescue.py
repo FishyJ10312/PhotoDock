@@ -14,7 +14,12 @@ import numpy as np
 
 MAX_REPLACEMENTS = 20
 MAX_LOCAL_SHIFT = .25  # of the region size
-SEAM_LIMIT = 6.0  # mean |source - main| in 8-bit sRGB codes inside the feather band
+# Mean |source - main| in 8-bit sRGB codes inside the feather band. On the
+# 2026-11-29 public group bursts clean swaps measured 1.5-3.8, visible problems
+# about 13, and a rough wall that looked fine 6.98.
+SEAM_LIMIT = 8.0
+# Phase-correlation peak below this means the local shift is a guess.
+SHIFT_CONFIDENCE = .2
 
 
 def validate(replacements, frames, validate_roi):
@@ -69,8 +74,13 @@ def _ring(box, w, h, width):
     return outer & ~inner
 
 
-def replace_regions(ref_lin, sources, replacements, feather, region_mask, encode):
-    """ref_lin: main frame, linear float32. sources: {index: (linear float32, valid bool)}."""
+def replace_regions(ref_lin, sources, replacements, feather, region_mask, encode, unaligned=()):
+    """ref_lin: main frame, linear float32. sources: {index: (linear float32, valid bool)}.
+
+    ``unaligned``: source indices whose whole-frame alignment failed (for
+    example a plain studio backdrop); only the local shift places them, and
+    every region taken from them is marked for review.
+    """
     h, w = ref_lin.shape[:2]
     out = ref_lin.copy()
     reports = []
@@ -104,9 +114,17 @@ def replace_regions(ref_lin, sources, replacements, feather, region_mask, encode
             a = encode(patch[transition][None]).astype(np.int16)
             b = encode(ref_lin[y1:y2, x1:x2][transition][None]).astype(np.int16)
             seam = float(np.abs(a - b).mean())
+        review = []
+        if seam is not None and seam > SEAM_LIMIT:
+            review.append('seam')
+        if response < SHIFT_CONFIDENCE:
+            review.append('low_shift_confidence')
+        if item['source'] in unaligned:
+            review.append('global_alignment_failed')
         reports.append({'source': item['source'], 'roi': item['roi'], **({'person': item['person']} if 'person' in item else {}),
                         'local_shift_px': [round(dx, 2), round(dy, 2)], 'shift_confidence': round(response, 3),
                         'gains': [round(float(v), 4) for v in gains],
                         'seam_codes': None if seam is None else round(seam, 2),
-                        'seam_ok': None if seam is None else seam <= SEAM_LIMIT})
+                        'seam_ok': None if seam is None else seam <= SEAM_LIMIT,
+                        'review': review})
     return out, reports

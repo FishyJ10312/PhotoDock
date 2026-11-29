@@ -28,6 +28,11 @@
   return ys.flatMap((y,row)=>xs.map((x,column)=>({x,y,row:row+1,column:column+1})));
  }
  function reviewMessage(recipe){
+  if(Array.isArray(recipe.replacements)&&recipe.replacements.length){
+   const reports=recipe.fusion_report?.replacements||[],flagged=reports.map((r,i)=>({r,i})).filter(x=>x.r.review?.length);
+   const reasons={seam:'接缝与周围差异较大',low_shift_confidence:'局部对齐把握不足',global_alignment_failed:'整张对齐失败，只做了局部对齐'};
+   return '已用其他照片的真实像素替换 '+reports.length+' 处。'+(flagged.length?flagged.map(({r,i})=>(Number.isInteger(r.person)?'第 '+(r.person+1)+' 人':'区域 '+(i+1))+'：'+r.review.map(k=>reasons[k]||k).join('、')).join('；')+'。请放大到 100% 检查这些位置，必要时换一张来源。':'请放大到 100% 检查发际、领口和背景是否有重影。');
+  }
   if(recipe.remove_brush)return '已按确认的画笔选区，从其他照片恢复真实背景。'+(recipe.remove_brush.tracking?'主图选区已追踪到其他来源照片，并叠加各帧手工修正；追踪仍可能漏选或误选，请检查轮架、腿脚与阴影。':'本次使用逐帧手工涂选，未自动追踪；请检查未涂选照片中的同一主体。')+(recipe.preserve_motion?'流水保留实际可见时段的平均。':'')+'背景始终被遮住时会保留原采样，请检查残影。';
   return recipe.fusion==='deghost'?'人物按主图姿态保留，背景利用一致的帧降噪；未露出的背景不会凭空补出。运动处可能保留主图噪点或拍摄模糊。':recipe.remove_people?'人物从其他帧中移除；背景始终被遮住或模型漏识别时仍可能留下残影。'+(recipe.preserve_motion?'流水由可见背景采样连续叠加；遮挡处有效曝光时间较短。':'')+(recipe.clean_roi?'选区外保留连续拖影。':'')+(recipe.fusion_report?.person_model?.small_people?.boxes_over_limit>0?'人群密集，部分目标未进行额外细化。':'')+'请检查人物边缘、阴影和背景细节。':recipe.fusion==='clean'?'请检查残影：人物若在多数帧遮住同一背景，仍可能留下轮廓或双腿。异常采样比例不是去人成功率；先逐区查看，再决定是否换一组选片。':'';
  }
@@ -676,9 +681,9 @@ function renderFaceRescue(){
  updateFaceRescueControls();
  const list=$('#face-results');if(!list)return;
  const active=groupRescue?.matches(selected);
- const statusText={replace:'闭眼，已推荐替换',no_open_source:'闭眼，其他照片中也没有睁眼',ok:'睁眼',unknown:'无法判断眼睛'};
+ const statusText={replace:'闭眼，已推荐替换',no_open_source:'闭眼，其他照片中没有清楚睁眼且正对镜头的',ok:'睁眼',uncertain:'可能眯眼或半闭，请放大确认',unknown:'无法判断眼睛'};
  const rows=active?groupRescue.people.map(p=>{const chosen=groupRescue.choices.get(p.person)||0;
-  const options=['<option value="0">保留主图</option>',...p.frames.filter(f=>f>0).map(f=>`<option value="${f}"${f===chosen?' selected':''}>换成第 ${f+1} 张${f===p.recommended_frame?'（推荐）':''}</option>`)].join('');
+  const options=['<option value="0">保留主图</option>',...p.frames.filter(f=>f>0).map(f=>`<option value="${f}"${f===chosen?' selected':''}>换成第 ${f+1} 张${f===p.recommended_frame?'（推荐）':f===p.suggested_frame?'（可选）':''}</option>`)].join('');
   return `<li class="face-row face-${esc(p.status)}"><span>第 ${p.person+1} 人 · ${esc(statusText[p.status]||'')}</span><select data-face-person="${p.person}" aria-label="第 ${p.person+1} 人的来源照片">${options}</select></li>`;}):[];
  if(active)groupRescue.manual.forEach((m,i)=>rows.push(`<li class="face-row"><span>手动区域 ${i+1} · 第 ${m.source+1} 张</span><button type="button" class="text-btn" data-face-remove="${i}">移除</button></li>`));
  const summary=active?groupRescue.summary():'';
