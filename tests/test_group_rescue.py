@@ -142,7 +142,8 @@ class PlainBackdropTests(GroupRescueJobTests):
                 rep = recipe['fusion_report']['replacements'][0]
                 self.assertIn('global_alignment_failed', rep['review'])
                 self.assertAlmostEqual(rep['local_shift_px'][0], -3, delta=.6)
-                self.assertEqual(recipe['fusion_report']['seam_review'], [0])
+                self.assertEqual(recipe['fusion_report']['needs_review'],
+                                 [{'region': 0, 'person': 0, 'reasons': ['global_alignment_failed']}])
                 self.assertEqual(recipe['fusion_report']['global_alignment_failed_sources'], [1])
                 self.assertEqual([a.get('method') for a in recipe['alignment']], [None, 'whole-frame alignment failed; local face alignment only', 'not used as a replacement source'])
                 out = np.array(Image.open(row['output']))
@@ -170,6 +171,8 @@ class AnalyseAssetsTests(unittest.TestCase):
         run.assert_called_once_with(['/x/a.jpg', '/x/b.jpg'])
         self.assertEqual(result['summary'], {'faces': 2, 'closed': 1, 'replaceable': 1, 'uncertain': 0, 'no_open_source': 0})
         self.assertEqual(result['people'][0]['recommended_frame'], 1)
+        self.assertEqual(result['images'][0]['faces'][0]['eye_state'], 'closed')
+        self.assertTrue(result['images'][1]['faces'][0]['usable_source'])
         for bad in (['a'], ['a', 'a'], None, ['a'] * 11):
             with self.assertRaises(ValueError):
                 vision_faces.analyse_assets(lib, bad)

@@ -10,12 +10,12 @@
  }
  class GroupRescuePlan{
   constructor(){this.clear();}
-  clear(){this.ids=null;this.people=[];this.choices=new Map();this.manual=[];}
+  clear(){this.ids=null;this.people=[];this.images=[];this.choices=new Map();this.manual=[];}
   // Analysis and source indices are tied to this exact ordered selection.
   matches(ids){return Array.isArray(this.ids)&&this.ids.length===ids.length&&this.ids.every((id,i)=>id===ids[i]);}
   sync(ids){if(this.ids&&!this.matches(ids)){this.clear();return true;}return false;}
   setAnalysis(ids,result){
-   this.ids=[...ids];this.people=Array.isArray(result?.people)?result.people:[];this.choices=new Map();
+   this.ids=[...ids];this.people=Array.isArray(result?.people)?result.people:[];this.images=Array.isArray(result?.images)?result.images:[];this.choices=new Map();
    for(const p of this.people)if(p.status==='replace'&&Number.isInteger(p.recommended_frame))this.choices.set(p.person,p.recommended_frame);
   }
   choose(person,frame){
@@ -31,6 +31,19 @@
    if(!this.ids)this.ids=[...ids];
    if(this.count()>=MAX_REPLACEMENTS)return '一次最多替换 '+MAX_REPLACEMENTS+' 处。';
    this.manual.push({roi:roi.slice(),source});return '';
+  }
+  // A hand-drawn rectangle has no person attached; if the analysed source frame
+  // shows a face there that is not clearly open and facing the camera, say so.
+  sourceWarning(roi,source){
+   const faces=this.images[source]?.faces;if(!Array.isArray(faces)||!Array.isArray(roi))return '';
+   const words={closed:'闭眼',uncertain:'可能眯眼或半闭'};
+   for(const f of faces){
+    if(!Array.isArray(f.box)||f.usable_source!==false)continue;
+    const cx=f.box[0]+f.box[2]/2,cy=f.box[1]+f.box[3]/2;
+    if(cx<roi[0]||cx>roi[2]||cy<roi[1]||cy>roi[3])continue;
+    return '第 '+(source+1)+' 张里这个区域的人脸'+(words[f.eye_state]||'侧脸、低头或眼睛不清楚')+'，换过来可能仍不理想，请放大确认或换一张来源。';
+   }
+   return '';
   }
   removeManual(index){this.manual.splice(index,1);if(!this.manual.length&&!this.people.length)this.ids=null;}
   count(){return this.choices.size+this.manual.length;}

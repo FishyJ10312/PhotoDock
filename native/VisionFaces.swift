@@ -51,10 +51,22 @@ for path in images {
     let orientation = CGImagePropertyOrientation(rawValue: raw) ?? .up
     var size = CGSize(width: image.width, height: image.height)
     if [5, 6, 7, 8].contains(raw) { size = CGSize(width: size.height, height: size.width) }
+    // Head pose comes from the face-rectangles request: revision 3 (macOS 12+)
+    // reports continuous yaw/roll and pitch, which the landmarks request leaves
+    // empty or coarse. Landmarks then run on those same faces.
+    let rectangles = VNDetectFaceRectanglesRequest()
+    if #available(macOS 12.0, *) { rectangles.revision = VNDetectFaceRectanglesRequestRevision3 }
     let landmarks = VNDetectFaceLandmarksRequest()
     let quality = VNDetectFaceCaptureQualityRequest()
     let handler = VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:])
     do {
+        try handler.perform([rectangles])
+        let found = rectangles.results ?? []
+        if found.isEmpty {
+            results.append(["path": path, "width": Int(size.width), "height": Int(size.height), "faces": []])
+            continue
+        }
+        landmarks.inputFaceObservations = found
         try handler.perform([landmarks])
         if let faces = landmarks.results, !faces.isEmpty {
             quality.inputFaceObservations = faces
@@ -65,6 +77,13 @@ for path in images {
         continue
     }
     let scored = quality.results ?? []
+    let poses = rectangles.results ?? []
+    func overlap(_ a: CGRect, _ b: CGRect) -> CGFloat {
+        let i = a.intersection(b)
+        if i.isNull { return 0 }
+        let u = a.width * a.height + b.width * b.height - i.width * i.height
+        return u > 0 ? i.width * i.height / u : 0
+    }
     var faces: [[String: Any]] = []
     for (index, face) in (landmarks.results ?? []).enumerated() {
         let box = face.boundingBox
@@ -72,9 +91,11 @@ for path in images {
             "box": [Double(box.minX), 1 - Double(box.maxY), Double(box.width), Double(box.height)],
             "confidence": Double(face.confidence),
         ]
-        if let yaw = face.yaw { item["yaw"] = yaw.doubleValue }
-        if let roll = face.roll { item["roll"] = roll.doubleValue }
-        if #available(macOS 12.0, *), let pitch = face.pitch { item["pitch"] = pitch.doubleValue }
+        let pose = poses.max(by: { overlap($0.boundingBox, box) < overlap($1.boundingBox, box) })
+        let posed = (pose != nil && overlap(pose!.boundingBox, box) > 0.5) ? pose! : face
+        if let yaw = posed.yaw ?? face.yaw { item["yaw"] = yaw.doubleValue }
+        if let roll = posed.roll ?? face.roll { item["roll"] = roll.doubleValue }
+        if #available(macOS 12.0, *), let pitch = posed.pitch ?? face.pitch { item["pitch"] = pitch.doubleValue }
         if index < scored.count, let q = scored[index].faceCaptureQuality { item["quality"] = Double(q) }
         if let marks = face.landmarks {
             if let left = eyeOpenness(marks.leftEye, box: box, size: size) { item["left_eye"] = left }

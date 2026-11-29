@@ -751,8 +751,11 @@ class Composer:
                 rescue_sources.clear()
                 fusion_report = {'method': 'per-region real-pixel replacement with local alignment and ring colour match',
                                  'replacements': replacement_reports,
-                                 'seam_review': [r['person'] if 'person' in r else i
-                                                 for i, r in enumerate(replacement_reports) if r['review']],
+                                 # Every region to look at in 100% and why (seam,
+                                 # low local-shift confidence, alignment fallback).
+                                 'needs_review': [{'region': i, **({'person': r['person']} if 'person' in r else {}),
+                                                   'reasons': r['review']}
+                                                  for i, r in enumerate(replacement_reports) if r['review']],
                                  'global_alignment_failed_sources': sorted(rescue_unaligned)}
                 result = encode(rescued)
                 del rescued

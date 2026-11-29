@@ -12,6 +12,7 @@ class GroupRescueUITests(unittest.TestCase):
     def test_photographer_can_change_or_keep_each_person(self): self.check('choose')
     def test_reordering_frames_discards_stale_plan(self): self.check('selection_change')
     def test_manual_rectangles_with_their_own_source(self): self.check('manual')
+    def test_manual_rectangle_warns_about_closed_or_turned_source_face(self): self.check('manual_source_warning')
     def test_more_than_ten_frames_is_refused(self): self.check('too_many_frames')
     def test_face_region_matches_backend(self): self.check('region')
 

@@ -26,6 +26,13 @@ if(name==='recommend'){
  assert.match(p.addManual(ids,null,1),/框选/);assert.match(p.addManual(ids,[.1,.1,.3,.3],0),/来源/);
  assert.equal(p.addManual(ids,[.1,.1,.3,.3],2),'');assert.deepEqual(p.replacements(ids),[{roi:[.1,.1,.3,.3],source:2}]);
  p.removeManual(0);assert.equal(p.replacements(ids),null);assert.equal(p.ids,null);
+}else if(name==='manual_source_warning'){
+ const p=new GroupRescuePlan();
+ p.setAnalysis(ids,{people:[],images:[{faces:[]},{faces:[{box:[.1,.1,.1,.1],eye_state:'closed',usable_source:false}]},{faces:[{box:[.1,.1,.1,.1],eye_state:'open',usable_source:true},{box:[.6,.6,.1,.1],eye_state:'open',usable_source:false}]}]});
+ assert.match(p.sourceWarning([.05,.05,.3,.3],1),/第 2 张.*闭眼/);
+ assert.equal(p.sourceWarning([.05,.05,.3,.3],2),'');
+ assert.match(p.sourceWarning([.5,.5,.8,.8],2),/侧脸、低头/);
+ assert.equal(new GroupRescuePlan().sourceWarning([.1,.1,.3,.3],1),'','no analysis, no warning');
 }else if(name==='too_many_frames'){
  const many=Array.from({length:11},(_,i)=>'f'+i),p=new GroupRescuePlan();p.addManual(many,[.1,.1,.3,.3],1);
  assert.match(p.problem(many),/2–10/);

@@ -724,7 +724,7 @@ if($('#face-detect-btn'))$('#face-detect-btn').onclick=async()=>{
  catch(e){toast(e.message,true);}
  finally{delete button.dataset.busy;button.textContent='检测闭眼并推荐替换';renderFaceRescue();updateComposeControls();drawCanvas();}
 };
-if($('#face-add-roi'))$('#face-add-roi').onclick=()=>{const groupRescue=globalThis.PhotoDockGroupRescue?.plan;if(!groupRescue)return;const problem=groupRescue.addManual(selected,roi,Number($('#face-add-source').value));if(problem){toast(problem,true);return;}roi=null;renderFaceRescue();updateComposeControls();drawCanvas();};
+if($('#face-add-roi'))$('#face-add-roi').onclick=()=>{const groupRescue=globalThis.PhotoDockGroupRescue?.plan;if(!groupRescue)return;const source=Number($('#face-add-source').value),warning=groupRescue.sourceWarning(roi,source),problem=groupRescue.addManual(selected,roi,source);if(problem){toast(problem,true);return;}if(warning)toast(warning,true);roi=null;renderFaceRescue();updateComposeControls();drawCanvas();};
 $('#fusion-mode').onchange=updateComposeControls;
 $('#protect-check').onchange=()=>switchRegionPurpose('protect');
 $('#clean-region-check').onchange=()=>switchRegionPurpose('clean');

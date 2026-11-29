@@ -182,6 +182,10 @@ def analyse_assets(lib, ids):
         if image.get('error'):
             raise ValueError('无法分析 %s：%s' % (Path(image.get('path', '')).name, image['error']))
     people = plan(images)
+    for image in images:
+        for face in image.get('faces', []):
+            face['eye_state'] = eye_state(face)
+            face['usable_source'] = usable_source(face)
     return {'images': [{'width': i.get('width'), 'height': i.get('height'), 'faces': i.get('faces', [])} for i in images],
             'people': people,
             'summary': {'faces': len(people),
