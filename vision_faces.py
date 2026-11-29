@@ -140,7 +140,10 @@ def plan(images, min_iou=.3):
     if not images or 'faces' not in images[0]:
         raise ValueError('主图无法分析人脸')
     people = []
-    for person, face in enumerate(images[0]['faces']):
+    # Vision returns faces in no fixed order; number people left to right so
+    # "第 N 人" stays the same between runs.
+    ordered = sorted(images[0]['faces'], key=lambda f: (f['box'][0], f['box'][1]))
+    for person, face in enumerate(ordered):
         candidates = []
         for frame, image in enumerate(images[1:], 1):
             best = max(image.get('faces', []), key=lambda f: _iou(face['box'], f['box']), default=None)

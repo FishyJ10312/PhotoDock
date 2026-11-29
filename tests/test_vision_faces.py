@@ -25,6 +25,9 @@ class PlanTests(unittest.TestCase):
  def test_missing_landmarks_are_unknown(self):
   images=[{'faces':[{'box':[.2,.2,.1,.1]}]},{'faces':[{'box':[.2,.2,.1,.1]}]}]
   self.assertEqual(vf.plan(images)[0]['status'],'unknown')
+ def test_people_are_numbered_left_to_right(self):
+  images=[{'faces':[face(.6,.2),face(.1,.2,left=.05,right=.05)]},{'faces':[face(.1,.2),face(.6,.2)]}]
+  p=vf.plan(images);self.assertEqual([x['box'][0] for x in p],[.1,.6]);self.assertEqual(p[0]['status'],'replace')
  def test_measured_closed_and_squint_values(self):
   # Values from the 2026-11-29 public group-burst acceptance (S2 P2, S6 P3).
   self.assertEqual(vf.eye_state({'left_eye':.154,'right_eye':.162}),'closed')
