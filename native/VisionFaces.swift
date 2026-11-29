@@ -63,7 +63,10 @@ for path in images {
     let quality = VNDetectFaceCaptureQualityRequest()
     let handler = VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:])
     do {
-        try handler.perform([rectangles, landmarks])
+        // Separate handlers: in one handler the landmarks request reuses the
+        // revision-3 face boxes, which shifts the calibrated eye openness.
+        try handler.perform([landmarks])
+        try VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:]).perform([rectangles])
         if let faces = landmarks.results, !faces.isEmpty {
             quality.inputFaceObservations = faces
             try handler.perform([quality])
