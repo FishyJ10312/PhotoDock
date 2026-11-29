@@ -5,7 +5,8 @@ frame joins the linear-light mean it is scaled per channel so that its static
 background matches the main frame. Gains come from robust medians of the
 log ratio over well-exposed pixels valid in both frames; pixels whose
 brightness ratio disagrees with the consensus (moving water, people, clouds)
-are left out. Gains beyond ±1 EV are not applied and are reported instead.
+are left out. A frame more than ±1 EV away cannot be matched reliably; it is
+reported and left out of the mean instead of brightening or darkening it.
 """
 from __future__ import annotations
 
@@ -38,7 +39,7 @@ def channel_gains(reference, frame, valid):
     report = {'gains': [round(float(g), 5) for g in gains], 'samples': int(keep.sum()),
               'ev': round(float(np.log2(gains.mean())), 4)}
     if np.any(gains > MAX_GAIN) or np.any(gains < 1 / MAX_GAIN):
-        report.update(applied=False, reason='与主图曝光差超过 1 EV，未调整，请检查这张照片')
+        report.update(applied=False, out_of_range=True, reason='与主图曝光差超过 1 EV，超出自动匹配范围，未参与合成')
         return None, report
     report['applied'] = True
     return gains.astype(np.float32), report
