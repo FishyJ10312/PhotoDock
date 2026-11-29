@@ -84,7 +84,7 @@ for path in images {
         return u > 0 ? i.width * i.height / u : 0
     }
     var faces: [[String: Any]] = []
-    for (index, face) in (landmarks.results ?? []).enumerated() {
+    for face in landmarks.results ?? [] {
         let box = face.boundingBox
         var item: [String: Any] = [
             "box": [Double(box.minX), 1 - Double(box.maxY), Double(box.width), Double(box.height)],
@@ -95,7 +95,9 @@ for path in images {
         if let yaw = posed.yaw ?? face.yaw { item["yaw"] = yaw.doubleValue }
         if let roll = posed.roll ?? face.roll { item["roll"] = roll.doubleValue }
         if #available(macOS 12.0, *), let pitch = posed.pitch ?? face.pitch { item["pitch"] = pitch.doubleValue }
-        if index < scored.count, let q = scored[index].faceCaptureQuality { item["quality"] = Double(q) }
+        // The quality request does not keep the landmarks order; pair by box.
+        if let rated = scored.max(by: { overlap($0.boundingBox, box) < overlap($1.boundingBox, box) }),
+           overlap(rated.boundingBox, box) > 0.5, let q = rated.faceCaptureQuality { item["quality"] = Double(q) }
         if let marks = face.landmarks {
             if let left = eyeOpenness(marks.leftEye, box: box, size: size) { item["left_eye"] = left }
             if let right = eyeOpenness(marks.rightEye, box: box, size: size) { item["right_eye"] = right }
