@@ -335,6 +335,14 @@ class Composer:
             assets.append({'id':aid,'name':a['name'],'sha':a['sha']})
         if len(set(dimensions)) != 1:
             raise ValueError('照片尺寸或 EXIF 方向不一致，请选择同一组照片')
+        # Fail in seconds, before decoding anything, if the result cannot be
+        # written or the full-size working set would not fit this computer.
+        from job_resources import check_disk, check_memory, output_size
+        saved_format = 'jpg' if preview or output_format == 'jpeg' else output_format
+        out_w, out_h = output_size(*dimensions[0], saved_format, preview)
+        check_disk(self.lib.root / 'exports', out_w, out_h, saved_format)
+        if saved_format == 'tiff16':
+            check_memory(out_w, out_h)
         if brush:
             # Check the exact processing grid, not a thumbnail approximation:
             # subpixel erasing may otherwise hide the last selected fine line.

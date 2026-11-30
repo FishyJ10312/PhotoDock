@@ -8,6 +8,17 @@ from core import atomic_json, sync_directory
 
 
 def save_export_bundle(root, job_id, pixels, reference, recipe, options, profile, display=None):
+    try:
+        return _save(root, job_id, pixels, reference, recipe, options, profile, display)
+    except OSError as error:
+        # The staging directory is already removed; nothing partial is visible.
+        from job_resources import DISK_FULL_MESSAGE, disk_full
+        if disk_full(error):
+            raise ValueError(DISK_FULL_MESSAGE) from error
+        raise
+
+
+def _save(root, job_id, pixels, reference, recipe, options, profile, display):
     root = Path(root)
     destination = root / job_id
     # Never replace an existing export or follow a pre-existing symlink.
