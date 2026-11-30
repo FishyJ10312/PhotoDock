@@ -765,7 +765,26 @@ const draftLaterDefaults={match_exposure:true};
 function captureStudioDraft(){
  const options={mode:$('input[name="mode"]:checked').value,fusion:$('#fusion-mode').value,format:$('#export-format').value,feather:Number($('#feather-input').value)};
  for(const [key,id] of Object.entries(draftCheckboxes))options[key]=!!$('#'+id)?.checked;
- return {version:1,ids:[...selected],options,roi:roi?.slice()||null,brush:brushEditor?.snapshot()||{enabled:false,frames:[],tracking:null,reviewed:[]}};
+ return {version:1,ids:[...selected],options,roi:roi?.slice()||null,brush:brushEditor?.snapshot()||{enabled:false,frames:[],tracking:null,reviewed:[]},
+  rescue:globalThis.PhotoDockGroupRescue?.plan?.snapshot(selected)||null};
+}
+// Person choices are tied to face boxes; detect again (read-only, deterministic)
+// to show them, or keep each saved choice as a manual region if that fails.
+async function restoreFaceChoices(ids){
+ const plan=globalThis.PhotoDockGroupRescue.plan,current=()=>!!plan.pending&&plan.matches(ids)&&plan.matches(selected);
+ let message='';
+ try{
+  if(!state?.face_analysis)throw Error('');
+  const result=await api('/api/faces',{ids});
+  if(!current())return;
+  const r=plan.applyPending(ids,result);
+  message='已恢复草稿里的逐人替换'+(r.converted?'；'+r.converted+' 处人脸没有再识别到，改为同一位置的手动区域':'')+(r.unmatched?'；新识别到 '+r.unmatched+' 人，没有自动替换':'')+'。';
+ }catch(e){
+  if(!current())return;
+  const n=plan.pendingToManual();
+  message=(e.message?'重新检测人脸失败：'+e.message+'。':'这台电脑没有闭眼检测组件。')+(n?'已把 '+n+' 处逐人替换恢复为同一位置的手动区域。':'');
+ }finally{renderFaceRescue();updateComposeControls();drawCanvas();}
+ if(message)toast(message);
 }
 async function restoreStudioDraft(result){
  if(!state){await refresh();if(!state)throw Error('本地服务尚未连接');}
@@ -778,6 +797,8 @@ async function restoreStudioDraft(result){
  $('#fusion-mode').value=draft.options.fusion;$('#export-format').value=draft.options.format;$('#feather-input').value=draft.options.feather;$('#feather-label').textContent=draft.options.feather+'%';
  for(const [key,id] of Object.entries(draftCheckboxes))$('#'+id).checked=draft.options[key]??draftLaterDefaults[key];
  roi=draft.roi?.slice()||null;
+ const rescuePlan=globalThis.PhotoDockGroupRescue?.plan;
+ if(rescuePlan?.restoreSnapshot(draft.ids,draft.rescue||null))restoreFaceChoices(draft.ids);
  brushEditor?.restoreSnapshot(draft.brush,draft.ids,state.assets,result.tracking_record,result.tracking_seed);brushWasEnabled=!!draft.brush.enabled;
  lastPreviewRequest=null;
  const portrait=draft.options.mode==='portrait';$('#fusion-field').classList.toggle('hidden',portrait);$('#fusion-hint').classList.toggle('hidden',portrait);$('#fusion-mode').onchange();

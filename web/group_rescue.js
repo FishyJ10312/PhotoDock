@@ -10,12 +10,12 @@
  }
  class GroupRescuePlan{
   constructor(){this.clear();}
-  clear(){this.ids=null;this.people=[];this.images=[];this.choices=new Map();this.manual=[];}
+  clear(){this.ids=null;this.people=[];this.images=[];this.choices=new Map();this.manual=[];this.analysed=false;this.pending=null;}
   // Analysis and source indices are tied to this exact ordered selection.
   matches(ids){return Array.isArray(this.ids)&&this.ids.length===ids.length&&this.ids.every((id,i)=>id===ids[i]);}
   sync(ids){if(this.ids&&!this.matches(ids)){this.clear();return true;}return false;}
   setAnalysis(ids,result){
-   this.ids=[...ids];this.people=Array.isArray(result?.people)?result.people:[];this.images=Array.isArray(result?.images)?result.images:[];this.choices=new Map();
+   this.ids=[...ids];this.people=Array.isArray(result?.people)?result.people:[];this.images=Array.isArray(result?.images)?result.images:[];this.choices=new Map();this.analysed=true;this.pending=null;
    for(const p of this.people)if(p.status==='replace'&&Number.isInteger(p.recommended_frame))this.choices.set(p.person,p.recommended_frame);
   }
   choose(person,frame){
@@ -45,7 +45,45 @@
    }
    return '';
   }
-  removeManual(index){this.manual.splice(index,1);if(!this.manual.length&&!this.people.length)this.ids=null;}
+  removeManual(index){this.manual.splice(index,1);if(!this.manual.length&&!this.people.length&&!this.pending)this.ids=null;}
+  // Draft form: each analysed person's face box with the chosen frame (null keeps
+  // the main photo), plus manual rectangles. Boxes, not person numbers, identify
+  // people again after a fresh detection. Null when there is nothing to keep.
+  snapshot(ids){
+   if(!this.ids||!this.matches(ids)||!(this.analysed||this.pending||this.manual.length))return null;
+   const people=this.pending?this.pending.map(p=>({box:p.box.slice(),frame:p.frame})):
+    this.people.map(p=>({box:p.box.slice(),frame:this.choices.has(p.person)?this.choices.get(p.person):null}));
+   return {people,manual:this.manual.map(m=>({roi:m.roi.slice(),source:m.source}))};
+  }
+  // Returns true when person choices wait for applyPending() after a new detection.
+  restoreSnapshot(ids,snap){
+   this.clear();if(!snap)return false;
+   this.ids=[...ids];this.manual=snap.manual.map(m=>({roi:m.roi.slice(),source:m.source}));
+   if(snap.people.length)this.pending=snap.people.map(p=>({box:p.box.slice(),frame:p.frame}));
+   else if(!this.manual.length)this.analysed=true;
+   return !!this.pending;
+  }
+  applyPending(ids,result){
+   const saved=this.pending||[];this.setAnalysis(ids,result);this.choices=new Map();
+   const iou=(a,b)=>{const w=Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0]),h=Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]);
+    const i=Math.max(0,w)*Math.max(0,h);return i/(a[2]*a[3]+b[2]*b[3]-i||1);};
+   const used=new Set();let restored=0,converted=0;
+   for(const entry of saved){
+    let best=null,score=.5;
+    for(const p of this.people){const v=iou(p.box,entry.box);if(!used.has(p.person)&&v>score){best=p;score=v;}}
+    if(best){used.add(best.person);restored++;}
+    if(entry.frame===null)continue;
+    if(best&&best.frames.includes(entry.frame))this.choices.set(best.person,entry.frame);
+    else{this.manual.push({roi:faceRegion(entry.box),source:entry.frame});converted++;}
+   }
+   return {restored,converted,unmatched:this.people.filter(p=>!used.has(p.person)).length};
+  }
+  // No detection available: keep every saved person choice as a manual region.
+  pendingToManual(){
+   let converted=0;
+   for(const entry of this.pending||[])if(entry.frame!==null){this.manual.push({roi:faceRegion(entry.box),source:entry.frame});converted++;}
+   this.pending=null;if(!this.manual.length&&!this.people.length)this.ids=null;return converted;
+  }
   count(){return this.choices.size+this.manual.length;}
   // Payload for /api/compose, or null for the legacy single-rectangle workflow.
   replacements(ids){
@@ -56,12 +94,14 @@
    return out;
   }
   problem(ids){
+   if(this.pending&&this.matches(ids))return '正在重新检测人脸，恢复草稿里的逐人替换，请稍候。';
    if(!this.replacements(ids))return null;
    if(ids.length<2||ids.length>MAX_FRAMES)return '合照救片一次使用 2–'+MAX_FRAMES+' 张同一组连拍，第一张为主图。';
    return '';
   }
   summary(){
    const n=this.people.length;if(!this.ids)return '';
+   if(this.pending)return '正在重新检测人脸，恢复草稿里的逐人替换…';
    if(!n)return this.manual.length?'':'没有在主图中找到人脸，可继续手动框选。';
    const closed=this.people.filter(p=>p.main_eyes_closed).length,none=this.people.filter(p=>p.status==='no_open_source').length,unsure=this.people.filter(p=>p.status==='uncertain').length;
    return '主图 '+n+' 张人脸，'+closed+' 人闭眼'+(none?'，其中 '+none+' 人在其他照片中没有清楚睁眼的':'')+(unsure?'；另有 '+unsure+' 人可能眯眼，未自动替换，请放大确认':'')+'。';

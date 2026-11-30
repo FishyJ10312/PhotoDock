@@ -15,6 +15,7 @@ class GroupRescueUITests(unittest.TestCase):
     def test_manual_rectangle_warns_about_closed_or_turned_source_face(self): self.check('manual_source_warning')
     def test_more_than_ten_frames_is_refused(self): self.check('too_many_frames')
     def test_face_region_matches_backend(self): self.check('region')
+    def test_rescue_choices_survive_a_saved_draft(self): self.check('draft_snapshot')
 
 
 if __name__ == '__main__':
