@@ -32,7 +32,7 @@
   const match=recipe.fusion_report?.exposure_match,frames=Array.isArray(recipe.alignment)?recipe.alignment:[];
   const ev=i=>{const v=frames[i]?.exposure_match?.ev;return Number.isFinite(v)?'（'+(v>0?'+':'')+v.toFixed(1)+' EV）':'';};
   const excluded=(match?.frames_excluded||[]).map(i=>'第 '+(i+1)+' 张'+ev(i)).join('、'),unmatched=(match?.frames_left_unchanged||[]).map(i=>'第 '+(i+1)+' 张').join('、');
-  const exposure=(excluded?excluded+'与主图曝光相差太大（自动匹配范围是比主图暗 2 EV 以内、亮 3 EV 以内），未参与合成；如果光线一直在变，可换一张亮度居中的主图，或关闭曝光匹配按原样平均。':'')+(unmatched?unmatched+'缺少可比较的稳定背景，未做曝光匹配，请检查亮度是否一致。':'');
+  const exposure=(excluded?excluded+'与主图曝光相差太大（自动匹配范围是比主图暗 2 EV 以内、亮 1 EV 以内），未参与合成；如果光线一直在变，可换一张亮度居中的主图，或关闭曝光匹配按原样平均。':'')+(unmatched?unmatched+'缺少可比较的稳定背景，未做曝光匹配，请检查亮度是否一致。':'');
   return exposure+(recipe.fusion==='deghost'?'人物按主图姿态保留，背景利用一致的帧降噪；未露出的背景不会凭空补出。运动处可能保留主图噪点或拍摄模糊。':recipe.remove_people?'人物从其他帧中移除；背景始终被遮住或模型漏识别时仍可能留下残影。'+(recipe.preserve_motion?'流水由可见背景采样连续叠加；遮挡处有效曝光时间较短。':'')+(recipe.clean_roi?'选区外保留连续拖影。':'')+(recipe.fusion_report?.person_model?.small_people?.boxes_over_limit>0?'人群密集，部分目标未进行额外细化。':'')+'请检查人物边缘、阴影和背景细节。':recipe.fusion==='clean'?'请检查残影：人物若在多数帧遮住同一背景，仍可能留下轮廓或双腿。异常采样比例不是去人成功率；先逐区查看，再决定是否换一组选片。':'');
  }
  class ComparisonViewer{

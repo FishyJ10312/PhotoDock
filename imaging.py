@@ -691,7 +691,7 @@ class Composer:
                     del acc
                 if exposure_reference is not None:
                     fusion_report['exposure_match'] = {
-                        'method': 'per-channel median gain on static background; -2 EV to +3 EV, clipped highlights of brighter frames left out',
+                        'method': 'per-channel median gain on static background; -2 EV to +1 EV, clipped highlights of brighter frames left out',
                         'frames_adjusted': sum(1 for r in reports if r.get('exposure_match', {}).get('applied')),
                         'frames_excluded': list(exposure_excluded),
                         'frames_left_unchanged': [i for i, r in enumerate(reports) if r.get('exposure_match') and not r['exposure_match'].get('applied') and not r['exposure_match'].get('excluded')]}
