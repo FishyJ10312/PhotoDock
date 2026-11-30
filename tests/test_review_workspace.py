@@ -84,6 +84,12 @@ class WorkspaceTests(unittest.TestCase):
         for v in variants:
             with self.subTest(v=v),self.assertRaises(ValueError):save_draft(self.lib,dict(revision=1,draft=v))
         self.assertEqual(get_draft(self.lib)['draft'],value)
+    def test_full_size_16bit_tiff_choice_is_kept_in_drafts(self):
+        value=draft(self.ids[:3]);value['options'].update(fusion='smooth',format='tiff16')
+        self.assertTrue(save_draft(self.lib,dict(revision=0,draft=value))['saved'])
+        self.assertEqual(get_draft(self.lib)['draft']['options']['format'],'tiff16')
+        v=copy.deepcopy(value);v['options']['format']='tiff8'
+        with self.assertRaises(ValueError):save_draft(self.lib,dict(revision=1,draft=v))
     def test_unconfirmed_erase_only_and_empty_drafts_are_restorable(self):
         value=draft(self.ids[:1]);value['brush']['frames'][0]['strokes'][0]['mode']='erase'
         self.assertEqual(validate_draft(value),value);empty=draft([]);self.assertEqual(validate_draft(empty),empty)
