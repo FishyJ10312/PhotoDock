@@ -703,7 +703,9 @@ if(typeof PhotoDockBrush==='function'&&document.querySelector?.('#brush-dialog')
 }else if(document.querySelector?.('#brush-open')){
  $('#brush-open').disabled=true;$('#brush-summary').textContent='画笔组件尚未加载，请重新启动新版后刷新。';
 }
-const draftCheckboxes={align:'align-check',protect:'protect-check',people:'people-check',small_people:'small-people-check',preserve_motion:'preserve-motion-check',clean_region:'clean-region-check',shadow:'shadow-check',detail:'detail-check'};
+const draftCheckboxes={align:'align-check',protect:'protect-check',people:'people-check',small_people:'small-people-check',preserve_motion:'preserve-motion-check',clean_region:'clean-region-check',shadow:'shadow-check',detail:'detail-check',match_exposure:'match-exposure-check'};
+// Added after draft version 1: older drafts lack the key and get the default.
+const draftLaterDefaults={match_exposure:true};
 function captureStudioDraft(){
  const options={mode:$('input[name="mode"]:checked').value,fusion:$('#fusion-mode').value,format:$('#export-format').value,feather:Number($('#feather-input').value)};
  for(const [key,id] of Object.entries(draftCheckboxes))options[key]=!!$('#'+id)?.checked;
@@ -718,7 +720,7 @@ async function restoreStudioDraft(result){
  changeSelection(draft.ids);
  for(const input of document.querySelectorAll('input[name="mode"]'))input.checked=input.value===draft.options.mode;
  $('#fusion-mode').value=draft.options.fusion;$('#export-format').value=draft.options.format;$('#feather-input').value=draft.options.feather;$('#feather-label').textContent=draft.options.feather+'%';
- for(const [key,id] of Object.entries(draftCheckboxes))$('#'+id).checked=draft.options[key];
+ for(const [key,id] of Object.entries(draftCheckboxes))$('#'+id).checked=draft.options[key]??draftLaterDefaults[key];
  roi=draft.roi?.slice()||null;
  brushEditor?.restoreSnapshot(draft.brush,draft.ids,state.assets,result.tracking_record,result.tracking_seed);brushWasEnabled=!!draft.brush.enabled;
  lastPreviewRequest=null;
