@@ -626,9 +626,15 @@ class Composer:
                             from exposure_match import apply as apply_gains, channel_gains, sample as exposure_sample
                             gains, match_report = channel_gains(exposure_reference, exposure_sample(im), valid[::4, ::4])
                             if gains is not None:
+                                if np.any(gains > 1):
+                                    from exposure_match import unclipped
+                                    keep = unclipped(im)
+                                    match_report['clipped_pixels_excluded'] = int(np.count_nonzero(valid & ~keep))
+                                    valid = valid & keep
+                                    del keep
                                 apply_gains(im, gains)
                             elif match_report.get('out_of_range'):
-                                # Averaging an unmatched +2 EV frame shifts the whole result.
+                                # Averaging an unmatched bracket or flash frame shifts the whole result.
                                 match_report['excluded'] = True
                                 exposure_excluded.append(index)
                                 valid = np.zeros_like(valid)
@@ -643,8 +649,10 @@ class Composer:
             if alignment_failures:
                 raise AlignmentFramesFailed(alignment_failures, len(ids), params)
             if exposure_excluded and len(exposure_excluded) == len(ids) - 1:
+                from exposure_match import RANGE_TEXT
                 raise ValueError('第 ' + '、'.join(str(i + 1) for i in exposure_excluded) +
-                                 ' 张与主图曝光差超过 1 EV，超出自动匹配范围，没有可与主图合成的照片。请检查是否开启了包围曝光，或换一张主图。')
+                                 ' 张与主图曝光差超出自动匹配范围（' + RANGE_TEXT + '），没有可与主图合成的照片。'
+                                 '请检查是否开启了包围曝光，或换一张亮度居中的主图，也可以关闭曝光匹配按原样平均。')
             if brush and not any(frame['source_selected_pixels'] for frame in manual_frames):
                 raise ValueError('画笔选区已全部擦除，请重新涂选并确认')
             if params['mode'] == 'long':
@@ -683,7 +691,7 @@ class Composer:
                     del acc
                 if exposure_reference is not None:
                     fusion_report['exposure_match'] = {
-                        'method': 'per-channel median gain on static background, ±1 EV limit',
+                        'method': 'per-channel median gain on static background; -2 EV to +3 EV, clipped highlights of brighter frames left out',
                         'frames_adjusted': sum(1 for r in reports if r.get('exposure_match', {}).get('applied')),
                         'frames_excluded': list(exposure_excluded),
                         'frames_left_unchanged': [i for i, r in enumerate(reports) if r.get('exposure_match') and not r['exposure_match'].get('applied') and not r['exposure_match'].get('excluded')]}
@@ -767,7 +775,7 @@ class Composer:
             self.lib.execute("UPDATE jobs SET status='done',progress=1,output=? WHERE id=?", (str(out), jid))
             if fusion_report.get('exposure_match', {}).get('frames_excluded'):
                 self.lib.event('曝光匹配：第 ' + '、'.join(str(i + 1) for i in fusion_report['exposure_match']['frames_excluded']) +
-                               ' 张与主图曝光差超过 1 EV，未参与合成', 'warning')
+                               ' 张与主图曝光差超出自动匹配范围，未参与合成', 'warning')
             if fusion_report.get('fallback_pixels', 0):
                 self.lib.event(f"清除模式有 {fusion_report['fallback_pixels']} 个像素缺少一致采样，已保留主图，请检查残影", 'warning')
             self.lib.event(('预览完成：' if params['preview'] else '合成完成：') + ('计算长曝光' if params['mode'] == 'long' else '合照区域救片'))

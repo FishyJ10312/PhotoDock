@@ -19,9 +19,9 @@ class GainTests(unittest.TestCase):
   self.assertTrue(report['applied']);np.testing.assert_allclose(gains,[1.4,1.25,1.1],rtol=.01)
   em.apply(frame,gains);np.testing.assert_allclose(frame[:40],ref[:40],atol=1e-4)
  def test_large_difference_is_reported_not_applied(self):
-  ref=scene();frame=np.clip(ref*.3,0,1)
+  ref=scene();frame=np.clip(ref*.2,0,1)
   gains,report=em.channel_gains(em.sample(ref),em.sample(frame),np.ones(ref.shape[:2],bool)[::4,::4])
-  self.assertIsNone(gains);self.assertFalse(report['applied']);self.assertIn('1 EV',report['reason'])
+  self.assertIsNone(gains);self.assertFalse(report['applied']);self.assertIn('自动匹配范围',report['reason'])
  def test_too_few_samples(self):
   ref=np.zeros((80,80,3),np.float32)
   gains,report=em.channel_gains(em.sample(ref),em.sample(ref),np.ones((80,80),bool)[::4,::4])
@@ -55,18 +55,39 @@ class ComposerExposureTests(unittest.TestCase):
   self.assertEqual(recipe['fusion_report']['exposure_match']['frames_adjusted'],3)
   np.testing.assert_allclose(recipe['alignment'][1]['exposure_match']['gains'],factors[1],rtol=.02)
  def test_frame_beyond_match_range_is_left_out_and_reported(self):
-  # Public HDR+ bursts: the last frame is ~+2 EV. It must not be averaged in unmatched.
-  ref=scene();factors=[1,1.1,.95,.3]
+  # A frame far outside the range (here -2.3 EV) must not be averaged in unmatched.
+  ref=scene();factors=[1,1.1,.95,.2]
   ids=[self.add('o%d.png'%i,np.clip(ref*f,0,1)) for i,f in enumerate(factors)]
   row=self.run_job(ids,match_exposure=True);self.assertEqual(row['status'],'done',row['error'])
   out=linear(np.array(Image.open(row['output'])));target=linear(np.array(Image.open(Path(self.tmp.name)/'o0.png')))
   self.assertLess(np.abs(out-target).mean(),.004)
   recipe=json.loads(Path(row['output']).with_suffix('.json').read_text());report=recipe['fusion_report']['exposure_match']
   self.assertEqual(report['frames_adjusted'],2);self.assertEqual(report['frames_excluded'],[3]);self.assertEqual(report['frames_left_unchanged'],[])
-  frame=recipe['alignment'][3]['exposure_match'];self.assertTrue(frame['excluded']);self.assertLess(frame['ev'],-1.5)
+  frame=recipe['alignment'][3]['exposure_match'];self.assertTrue(frame['excluded']);self.assertLess(frame['ev'],-2)
  def test_every_other_frame_beyond_range_fails_clearly(self):
-  ref=scene();ids=[self.add('x%d.png'%i,np.clip(ref*f,0,1)) for i,f in enumerate([1,.3])]
-  row=self.run_job(ids,match_exposure=True);self.assertEqual(row['status'],'error');self.assertIn('第 2 张',row['error']);self.assertIn('1 EV',row['error'])
+  ref=scene();ids=[self.add('x%d.png'%i,np.clip(ref*f,0,1)) for i,f in enumerate([1,.2])]
+  row=self.run_job(ids,match_exposure=True);self.assertEqual(row['status'],'error');self.assertIn('第 2 张',row['error']);self.assertIn('自动匹配范围',row['error'])
+ def test_gradual_drift_like_a_sunset_is_matched_not_dropped(self):
+  # Light falling ~1.5 EV over the sequence: every frame should still count.
+  ref=scene();factors=[1,.8,.6,.45,.35]
+  ids=[self.add('g%d.png'%i,np.clip(ref*f,0,1)) for i,f in enumerate(factors)]
+  row=self.run_job(ids,match_exposure=True);self.assertEqual(row['status'],'done',row['error'])
+  recipe=json.loads(Path(row['output']).with_suffix('.json').read_text());report=recipe['fusion_report']['exposure_match']
+  self.assertEqual(report['frames_excluded'],[]);self.assertEqual(report['frames_adjusted'],4)
+  out=linear(np.array(Image.open(row['output'])));target=linear(np.array(Image.open(Path(self.tmp.name)/'g0.png')))
+  self.assertLess(np.abs(out-target).mean(),.004)
+ def test_brighter_frame_is_matched_without_greying_its_blown_highlights(self):
+  # +2 EV: most of the frame is clipped white. Scaling white down would turn
+  # highlights grey, so clipped pixels are left out and the rest is matched.
+  ref=scene();ref[:,:130]*=.25  # a darker half stays measurable at +2 EV
+  ids=[self.add('b%d.png'%i,np.clip(ref*f,0,1)) for i,f in enumerate([1,1.05,4])]
+  row=self.run_job(ids,match_exposure=True);self.assertEqual(row['status'],'done',row['error'])
+  recipe=json.loads(Path(row['output']).with_suffix('.json').read_text())
+  frame=recipe['alignment'][2]['exposure_match'];self.assertTrue(frame['applied']);self.assertGreater(frame['ev'],1.9)
+  self.assertGreater(frame['clipped_pixels_excluded'],ref.shape[0]*ref.shape[1]*.4)
+  out=linear(np.array(Image.open(row['output'])));target=linear(np.array(Image.open(Path(self.tmp.name)/'b0.png')))
+  clipped=np.clip(ref*4,0,1).max(-1)>=.98
+  self.assertLess(np.abs(out-target)[clipped].mean(),.004);self.assertLess(np.abs(out-target).mean(),.004)
  def test_option_scope(self):
   ids=[self.add('s%d.png'%i,scene(i)) for i in range(5)]
   with self.assertRaisesRegex(ValueError,'连续拖影'):self.comp.submit(dict(ids=ids,fusion='clean',match_exposure=True))
