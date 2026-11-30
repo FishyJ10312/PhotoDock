@@ -10,8 +10,8 @@ const trackedReview=reviewMessage({remove_brush:{version:1,tracking:{id:'a'.repe
 const rescueReview=reviewMessage({replacements:[{},{}],fusion_report:{replacements:[{person:0,review:[]},{person:2,review:['seam','global_alignment_failed']}]}});
 assert.match(rescueReview,/替换 2 处/);assert.match(rescueReview,/第 3 人：接缝与周围差异较大、整张对齐失败/);assert.doesNotMatch(rescueReview,/第 1 人/);
 assert.match(reviewMessage({replacements:[{}],fusion_report:{replacements:[{review:[]}]}}),/发际、领口/);
-const exposureReview=reviewMessage({fusion:'smooth',match_exposure:true,fusion_report:{exposure_match:{frames_adjusted:7,frames_excluded:[9],frames_left_unchanged:[4]}},alignment:[{},{},{},{},{exposure_match:{applied:false}},{},{},{},{},{exposure_match:{applied:false,excluded:true,ev:2.12}}]});
-assert.match(exposureReview,/第 10 张.*\+2\.1 EV.*未参与合成/);assert.match(exposureReview,/第 5 张.*未做曝光匹配/);
+const exposureReview=reviewMessage({fusion:'smooth',match_exposure:true,fusion_report:{exposure_match:{frames_adjusted:7,frames_excluded:[9],frames_left_unchanged:[4]}},alignment:[{},{},{},{},{exposure_match:{applied:false}},{},{},{},{},{exposure_match:{applied:false,excluded:true,ev:3.42}}]});
+assert.match(exposureReview,/第 10 张.*\+3\.4 EV.*暗 2 EV 以内、亮 3 EV 以内.*未参与合成.*亮度居中的主图/);assert.match(exposureReview,/第 5 张.*未做曝光匹配/);
 assert.equal(reviewMessage({fusion:'smooth',match_exposure:true,fusion_report:{exposure_match:{frames_adjusted:3,frames_excluded:[],frames_left_unchanged:[]}}}),'');
 assert.match(trackedReview,/已追踪到其他来源照片/);assert.match(trackedReview,/仍可能漏选或误选/);assert.doesNotMatch(trackedReview,/未自动追踪/);assert.match(trackedReview,/背景始终被遮住时会保留原采样/);
 
