@@ -1,7 +1,8 @@
 """Run the real Composer on public bursts in an isolated temporary library.
 Each sub-folder of ROOT is one burst (TIFF from convert_raw.py, or ARW/JPEG/HEIF as is).
 Sources are registered read-only and their SHA-256 is checked before and after.
-Usage: run_composer.py ROOT OUT_JSON [burst ...]"""
+Usage: run_composer.py ROOT OUT_JSON [--align=on|off|both] [burst ...]
+--align=off is for tripod sets (e.g. a fixed-camera nightscape); cases then end in _noalign."""
 import os, sys, json, time, tempfile, threading, shutil
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(REPO))
@@ -10,7 +11,10 @@ from imaging import Composer
 from compose_decode import SUPPORTED
 
 root, out_json = Path(sys.argv[1]), Path(sys.argv[2])
-names = sys.argv[3:] or sorted(p.name for p in root.iterdir() if p.is_dir())
+opts = [a for a in sys.argv[3:] if a.startswith('--align=')]
+align_mode = opts[-1].split('=', 1)[1] if opts else 'on'
+if align_mode not in ('on', 'off', 'both'): sys.exit('--align must be on, off or both')
+names = [a for a in sys.argv[3:] if not a.startswith('--')] or sorted(p.name for p in root.iterdir() if p.is_dir())
 keep = Path(str(out_json).replace('.json', '_outputs')); keep.mkdir(exist_ok=True)
 
 def rss():
@@ -38,6 +42,8 @@ for name in names:
              ('smooth_jpg', dict(fusion='smooth', format='jpg'))]
     if len(ids) >= 5: cases.append(('clean_jpg', dict(fusion='clean', format='jpg')))
     if len(ids) >= 5 and comp.people_model: cases.append(('clean_people_jpg', dict(fusion='clean', format='jpg', remove_people=True)))
+    aligns = {'on': [True], 'off': [False], 'both': [True, False]}[align_mode]
+    cases = [(label + ('' if a else '_noalign'), dict(kw, align=a)) for a in aligns for label, kw in cases]
     res = {}
     for label, kw in cases:
         peak = [0]; stop = threading.Event()
@@ -45,7 +51,7 @@ for name in names:
             while not stop.is_set(): peak[0] = max(peak[0], rss()); time.sleep(.2)
         t = threading.Thread(target=watch, daemon=True); t.start(); t0 = time.monotonic()
         try:
-            jid = comp.submit(dict(ids=ids, align=True, **kw))
+            jid = comp.submit(dict(ids=ids, **kw))
         except ValueError as e:
             stop.set(); res[label] = {'status': 'rejected', 'error': str(e)}; print(name, label, 'rejected', e, flush=True); continue
         while True:

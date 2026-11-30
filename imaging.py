@@ -158,6 +158,10 @@ class AlignmentFramesFailed(ValueError):
             tail = '背景是纯色或纹理很少时，可关闭“对齐轻微相机抖动”后重试；也可以先检测闭眼，用多张替换（会逐张脸单独对齐）。'
         else:
             tail = '排除后剩余照片不足 %d 张，请补拍或更换来源后重试。' % minimum
+        # Most sources failing usually means a fixed camera whose matches land on
+        # moving content (stars, water), not shaken frames worth excluding.
+        if params.get('mode') == 'long' and len(failures) * 2 >= total - 1:
+            tail += '如果是三脚架固定机位（如星空、流水占满画面），可关闭“对齐轻微相机抖动”后重试。'
         super().__init__('%s%s无法与主图对齐：%s。%s' % (names, more, failures[0]['reason'].rstrip('。'), tail))
 
 

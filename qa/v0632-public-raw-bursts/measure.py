@@ -23,7 +23,9 @@ for name, cases in run.items():
     ref = lin(frames[0]); yr = Y(ref); size = (ref.shape[1], ref.shape[0])
     rep = {'frames': n, 'ideal_noise_factor': round(n ** .5, 2)}
     # static vs moving: compare every frame (unaligned is fine for a mask only when camera barely moves; use merged instead)
-    for label in ('smooth_tiff16', 'smooth_tiff16_match', 'clean_jpg', 'clean_people_jpg', 'smooth_jpg'):
+    labels = [k for k in cases if k != 'inputs_unchanged']
+    suffix = '' if 'smooth_tiff16_match' in cases else '_noalign'
+    for label in labels:
         c = cases.get(label, {})
         if c.get('status') != 'done': rep[label] = c.get('status'); continue
         m = lin(c['output'], size); ym = Y(m)
@@ -42,7 +44,7 @@ for name, cases in run.items():
         det_c = float(np.sqrt(max(np.mean(bp_m[tex] ** 2) - nm2, 1e-12) / max(np.mean(bp_r[tex] ** 2) - nr2, 1e-12)))
         rep[label] = {'noise_factor': round(nr, 2), 'detail_ratio': round(det, 3), 'detail_ratio_noise_corrected': round(det_c, 3), 'moving_pct': round(float((~static & mid).mean() * 100), 1),
                       'flat_px': int(flat.sum()), 'texture_px': int(tex.sum())}
-        if label == 'smooth_tiff16_match':
+        if label == 'smooth_tiff16_match' + suffix:
             # crops: most textured static block and most changed block, 100% (512 px)
             B = 512; H, W = yr.shape
             score_t = cv2.resize((tex).astype(np.float32), (W // B, H // B), interpolation=cv2.INTER_AREA)
@@ -52,7 +54,7 @@ for name, cases in run.items():
             for kind, sc in (('detail', score_t), ('motion', score_m)):
                 by, bx = np.unravel_index(np.argmax(sc), sc.shape); y0, x0 = by * B, bx * B
                 row = [srgb8(ref[y0:y0+B, x0:x0+B], gain)]
-                for other in ('smooth_tiff16_match', 'clean_jpg', 'clean_people_jpg'):
+                for other in ('smooth_tiff16_match' + suffix, 'clean_jpg' + suffix, 'clean_people_jpg' + suffix):
                     oc = cases.get(other, {})
                     if oc.get('status') == 'done': row.append(srgb8(lin(oc['output'], size)[y0:y0+B, x0:x0+B], gain))
                 strip = np.hstack([np.pad(p, ((0, 0), (0, 6), (0, 0))) for p in row])

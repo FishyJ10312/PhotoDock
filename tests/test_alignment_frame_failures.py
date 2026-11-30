@@ -48,6 +48,17 @@ class AlignmentFrameFailureTests(unittest.TestCase):
   row=self.run_job(ids)
   self.assertEqual(row['status'],'error');self.assertIn('不足 2 张',row['error'])
   self.assertFalse(json.loads(row['params'])['alignment_can_exclude'])
+ def test_most_frames_failing_suggests_turning_alignment_off_for_a_tripod(self):
+  # Public Fujifilm X-T2 nightscape on a fixed camera: matches land on the rotating stars,
+  # 8 of 9 sources fail, and excluding them is the wrong advice.
+  ids=[self.add('f0.png',scene(1)),self.add('f1.png',scene(1,2)),self.add('bad2.png',scene(99)),self.add('bad3.png',scene(77)),self.add('bad4.png',scene(55))]
+  row=self.run_job(ids);self.assertEqual(row['status'],'error')
+  self.assertIn('三脚架',row['error']);self.assertIn('关闭“对齐轻微相机抖动”',row['error'])
+  self.assertTrue(json.loads(row['params'])['alignment_can_exclude'])
+  one=self.run_job([self.add('g0.png',scene(3)),self.add('gbad.png',scene(98))]);self.assertIn('关闭“对齐轻微相机抖动”',one['error'])
+ def test_a_few_failing_frames_do_not_get_the_tripod_hint(self):
+  ids=[self.add('h0.png',scene(1)),self.add('h1.png',scene(1,2)),self.add('h2.png',scene(1,1)),self.add('h3.png',scene(1,3)),self.add('hbad.png',scene(99))]
+  row=self.run_job(ids);self.assertEqual(row['status'],'error');self.assertNotIn('三脚架',row['error'])
  def test_successful_and_unrelated_errors_do_not_expose_failure_fields(self):
   ids=[self.add('f0.png',scene(1)),self.add('f1.png',scene(1,2))]
   row=self.run_job(ids);self.assertEqual(row['status'],'done')
