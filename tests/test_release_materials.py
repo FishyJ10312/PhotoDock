@@ -97,6 +97,11 @@ class ReleaseMaterialsTests(unittest.TestCase):
         self.assertEqual(native['sha256'],before['Contents/MacOS/PhotoDock'])
         self.assertEqual(native['notice_paths'],['Contents/Resources/Notices/NOTICE.txt'])
 
+    def test_closed_eye_helper_is_attributed_to_photodock(self):
+        self.native_fixture('Contents/Helpers/PhotoDockVisionFaces')
+        native=materials.component_inventory(self.app,self.scan)['native_components'][0]
+        self.assertEqual(native['component'],'PhotoDock');self.assertEqual(native['notice_paths'],['Contents/Resources/Notices/NOTICE.txt'])
+
     def test_unknown_native_component_rejected_before_creating_materials(self):
         self.native_fixture('Contents/Resources/runtime/lib/python3.12/site-packages/new_library/native.so')
         scan=self.root/'scan.json';scan.write_text(json.dumps(self.scan));output=self.root/'materials'
