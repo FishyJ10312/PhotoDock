@@ -2,7 +2,7 @@
 Each sub-folder of ROOT is one burst (TIFF from convert_raw.py, or ARW/JPEG/HEIF as is).
 Sources are registered read-only and their SHA-256 is checked before and after.
 Usage: run_composer.py ROOT OUT_JSON [burst ...]"""
-import sys, json, time, tempfile, threading, shutil
+import os, sys, json, time, tempfile, threading, shutil
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(REPO))
 from core import Library, digest
@@ -14,8 +14,14 @@ names = sys.argv[3:] or sorted(p.name for p in root.iterdir() if p.is_dir())
 keep = Path(str(out_json).replace('.json', '_outputs')); keep.mkdir(exist_ok=True)
 
 def rss():
-    for line in open('/proc/self/status'):
-        if line.startswith('VmRSS'): return int(line.split()[1]) // 1024
+    """Current resident memory in MB: /proc on Linux, `ps` on macOS (no /proc there)."""
+    try:
+        for line in open('/proc/self/status'):
+            if line.startswith('VmRSS'): return int(line.split()[1]) // 1024
+    except OSError:
+        import subprocess
+        out = subprocess.run(['ps', '-o', 'rss=', '-p', str(os.getpid())], capture_output=True, text=True).stdout
+        return int(out.strip() or 0) // 1024
 results = json.loads(out_json.read_text()) if out_json.exists() else {}
 for name in names:
     frames = sorted(p for p in (root / name).iterdir() if p.suffix.lower() in SUPPORTED)
