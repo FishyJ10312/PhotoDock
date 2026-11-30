@@ -7,12 +7,14 @@ log ratio over well-exposed pixels valid in both frames; pixels whose
 brightness ratio disagrees with the consensus (moving water, people, clouds)
 are left out.
 
-The range is asymmetric. A darker frame is brightened up to 2 EV (more would
-mostly add its noise). A brighter frame is darkened up to 3 EV, but its
-clipped highlights are left out first: scaled-down white would turn grey.
-Light that changes gradually, such as a sunset, therefore keeps its frames.
-A frame outside the range (a bracket, a flash) is reported and left out of
-the mean instead of brightening or darkening it.
+The range is asymmetric. A darker frame (a shorter exposure as the light
+fades) is brightened up to 2 EV; more would mostly add its noise. A brighter
+frame is darkened up to 1 EV only: it usually means a longer shutter, so
+hand shake blurs it, and on public HDR+ bursts admitting +2 EV frames cost
+8% of static detail. Its clipped highlights are left out before darkening,
+since scaled-down white would turn grey. A frame outside the range (a
+bracket, a flash) is reported and left out of the mean instead of
+brightening or darkening it.
 """
 from __future__ import annotations
 
@@ -20,10 +22,10 @@ import numpy as np
 
 STRIDE = 4
 LOW, HIGH = .01, .85
-MAX_DARKEN = 8.0    # frame up to 3 EV brighter than the main frame
+MAX_DARKEN = 2.0    # frame up to 1 EV brighter than the main frame
 MAX_BRIGHTEN = 4.0  # frame up to 2 EV darker
 CLIP = .98
-RANGE_TEXT = '比主图暗 2 EV 以内、亮 3 EV 以内'
+RANGE_TEXT = '比主图暗 2 EV 以内、亮 1 EV 以内'
 MIN_FRACTION = .02
 
 

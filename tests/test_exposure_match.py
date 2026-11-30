@@ -19,9 +19,11 @@ class GainTests(unittest.TestCase):
   self.assertTrue(report['applied']);np.testing.assert_allclose(gains,[1.4,1.25,1.1],rtol=.01)
   em.apply(frame,gains);np.testing.assert_allclose(frame[:40],ref[:40],atol=1e-4)
  def test_large_difference_is_reported_not_applied(self):
-  ref=scene();frame=np.clip(ref*.2,0,1)
-  gains,report=em.channel_gains(em.sample(ref),em.sample(frame),np.ones(ref.shape[:2],bool)[::4,::4])
-  self.assertIsNone(gains);self.assertFalse(report['applied']);self.assertIn('自动匹配范围',report['reason'])
+  for factor in (.2,2.6):  # -2.3 EV, or +1.4 EV (brighter frames: longer shutter, shake blur)
+   ref=scene();ref[:,:130]*=.25;frame=np.clip(ref*factor,0,1)
+   gains,report=em.channel_gains(em.sample(ref),em.sample(frame),np.ones(ref.shape[:2],bool)[::4,::4])
+   self.assertIsNone(gains,factor);self.assertFalse(report['applied']);self.assertIn('自动匹配范围',report['reason'])
+   self.assertTrue(report['out_of_range'])
  def test_too_few_samples(self):
   ref=np.zeros((80,80,3),np.float32)
   gains,report=em.channel_gains(em.sample(ref),em.sample(ref),np.ones((80,80),bool)[::4,::4])
@@ -77,16 +79,16 @@ class ComposerExposureTests(unittest.TestCase):
   out=linear(np.array(Image.open(row['output'])));target=linear(np.array(Image.open(Path(self.tmp.name)/'g0.png')))
   self.assertLess(np.abs(out-target).mean(),.004)
  def test_brighter_frame_is_matched_without_greying_its_blown_highlights(self):
-  # +2 EV: most of the frame is clipped white. Scaling white down would turn
+  # +0.9 EV: much of the frame is clipped white. Scaling white down would turn
   # highlights grey, so clipped pixels are left out and the rest is matched.
-  ref=scene();ref[:,:130]*=.25  # a darker half stays measurable at +2 EV
-  ids=[self.add('b%d.png'%i,np.clip(ref*f,0,1)) for i,f in enumerate([1,1.05,4])]
+  ref=scene();ref[:,:130]*=.25  # a darker half stays measurable
+  ids=[self.add('b%d.png'%i,np.clip(ref*f,0,1)) for i,f in enumerate([1,1.05,1.85])]
   row=self.run_job(ids,match_exposure=True);self.assertEqual(row['status'],'done',row['error'])
   recipe=json.loads(Path(row['output']).with_suffix('.json').read_text())
-  frame=recipe['alignment'][2]['exposure_match'];self.assertTrue(frame['applied']);self.assertGreater(frame['ev'],1.9)
-  self.assertGreater(frame['clipped_pixels_excluded'],ref.shape[0]*ref.shape[1]*.4)
+  frame=recipe['alignment'][2]['exposure_match'];self.assertTrue(frame['applied']);self.assertGreater(frame['ev'],.85)
+  self.assertGreater(frame['clipped_pixels_excluded'],ref.shape[0]*ref.shape[1]*.2)
   out=linear(np.array(Image.open(row['output'])));target=linear(np.array(Image.open(Path(self.tmp.name)/'b0.png')))
-  clipped=np.clip(ref*4,0,1).max(-1)>=.98
+  clipped=np.clip(ref*1.85,0,1).max(-1)>=.98
   self.assertLess(np.abs(out-target)[clipped].mean(),.004);self.assertLess(np.abs(out-target).mean(),.004)
  def test_option_scope(self):
   ids=[self.add('s%d.png'%i,scene(i)) for i in range(5)]
