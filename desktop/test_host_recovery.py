@@ -18,6 +18,9 @@ import time
 import traceback
 import urllib.error
 import urllib.request
+import runpy
+
+APP_VERSION = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'version.py'))['APP_VERSION']
 
 
 def sha(path):
@@ -65,7 +68,7 @@ def main():
         with opener.open(base+'api/desktop/status', timeout=2) as response:
             value = json.load(response)
         assert value['protocol'] == 1 and value['product'] == 'PhotoDock'
-        assert value['version'] == '0.4.61' and value['http_port'] == port
+        assert value['version'] == APP_VERSION and value['http_port'] == port
         assert value['root_identity'] == root_hash
         assert value['status']['receiver_running'] is False
         assert value['status']['active_transfers'] == 0

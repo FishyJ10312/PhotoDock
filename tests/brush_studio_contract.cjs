@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
 const brushSource=fs.readFileSync(path.join(__dirname,'../web/brush.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
-const version=source.match(/state\.version!=='([^']+)'/)[1];
+const version='0.4.62';
 const ids=['a','b','c','d','e'].map(s=>s.repeat(32)),jobId='f'.repeat(32);
 const plain=x=>JSON.parse(JSON.stringify(x)),tick=()=>new Promise(resolve=>setImmediate(resolve));
 const near=(actual,expected)=>assert.ok(Number.isFinite(actual)&&Math.abs(actual-expected)<1e-12,`${actual} != ${expected}`);

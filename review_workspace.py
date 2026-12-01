@@ -24,6 +24,8 @@ def initialize(db):
     initialize_auto(db)
     from named_drafts import initialize as initialize_named
     initialize_named(db)
+    from asset_flags import initialize as initialize_flags
+    initialize_flags(db)
 
 
 def valid_id(value):
@@ -33,7 +35,8 @@ def valid_id(value):
 def asset_info(lib, request):
     if not isinstance(request,dict) or set(request)!={'id'} or not valid_id(request['id']):
         raise ValueError('照片编号无效')
-    rows=lib.rows('SELECT id,name,kind,preview,bytes,captured'+NOTE_FIELDS+' FROM assets WHERE id=?',(request['id'],))
+    from asset_flags import FLAG_FIELDS
+    rows=lib.rows('SELECT id,name,kind,preview,bytes,captured'+NOTE_FIELDS+FLAG_FIELDS+' FROM assets WHERE id=?',(request['id'],))
     if not rows: raise ValueError('照片已不在资料库中')
     return rows[0]
 
@@ -60,6 +63,8 @@ def set_rating(lib, request):
 
 CHECKS=('align','protect','people','small_people','preserve_motion','clean_region','shadow','detail')
 OPTIONS=set(CHECKS)|{'mode','fusion','format','feather'}
+# Switches added after draft version 1; drafts saved before them omit the key and restore the default.
+LATER_CHECKS=('match_exposure',)
 
 
 def numeric(x,low,high):
@@ -67,12 +72,13 @@ def numeric(x,low,high):
 
 
 def validate_draft(value):
-    if not isinstance(value,dict) or set(value)!={'version','ids','options','roi','brush'} or type(value['version']) is not int or value['version']!=1:
+    # 'rescue' (group-photo replacement plan) was added later and is optional.
+    if not isinstance(value,dict) or not {'version','ids','options','roi','brush'}<=set(value)<={'version','ids','options','roi','brush','rescue'} or type(value['version']) is not int or value['version']!=1:
         raise ValueError('草稿格式不支持')
     ids=value['ids'];o=value['options'];roi=value['roi'];brush=value['brush']
     if not isinstance(ids,list) or len(ids)>30 or not all(valid_id(i) for i in ids) or len(set(ids))!=len(ids):
         raise ValueError('草稿最多保存30张不重复的照片')
-    if not isinstance(o,dict) or set(o)!=OPTIONS or any(type(o[k]) is not bool for k in CHECKS) or o['mode'] not in ('long','portrait') or o['fusion'] not in ('smooth','clean','deghost') or o['format'] not in ('jpg','png') or not numeric(o['feather'],0,25):
+    if not isinstance(o,dict) or not OPTIONS<=set(o)<=OPTIONS|set(LATER_CHECKS) or any(type(o[k]) is not bool for k in CHECKS+tuple(k for k in LATER_CHECKS if k in o)) or o['mode'] not in ('long','portrait') or o['fusion'] not in ('smooth','clean','deghost') or o['format'] not in ('jpg','png','tiff16') or not numeric(o['feather'],0,25):
         raise ValueError('草稿处理参数无效')
     if roi is not None and (not ids or not isinstance(roi,list) or len(roi)!=4 or not all(numeric(x,0,1) for x in roi) or roi[0]>roi[2] or roi[1]>roi[3]):
         raise ValueError('草稿框选区域无效')
@@ -95,7 +101,29 @@ def validate_draft(value):
     if strokes>400 or points>12000: raise ValueError('草稿画笔超过容量限制')
     if track is not None and (not ids or not isinstance(track,dict) or set(track)!={'id','seed_sha256'} or not valid_id(track['id']) or not isinstance(track['seed_sha256'],str) or re.fullmatch('[0-9a-f]{64}',track['seed_sha256']) is None):
         raise ValueError('草稿追踪引用无效')
+    validate_rescue(value.get('rescue'),len(ids))
     return json.loads(json.dumps(value,allow_nan=False))
+
+
+def validate_rescue(rescue,frames):
+    """Per-person face boxes with the chosen frame (None keeps the main photo) and manual rectangles."""
+    if rescue is None:return
+    def source(x):return type(x) is int and 1<=x<frames
+    def rect(r):return isinstance(r,list) and len(r)==4 and all(numeric(n,0,1) for n in r) and r[0]<r[2] and r[1]<r[3]
+    if not isinstance(rescue,dict) or set(rescue)!={'people','manual'} or not 2<=frames<=10:
+        raise ValueError('草稿合照替换方案无效')
+    people,manual=rescue['people'],rescue['manual']
+    if not isinstance(people,list) or len(people)>100 or not isinstance(manual,list):
+        raise ValueError('草稿合照替换方案无效')
+    for p in people:
+        if not isinstance(p,dict) or set(p)!={'box','frame'} or not isinstance(p['box'],list) or len(p['box'])!=4 \
+           or not all(numeric(n,0,1) for n in p['box']) or not (p['box'][2]>0 and p['box'][3]>0) or not (p['frame'] is None or source(p['frame'])):
+            raise ValueError('草稿合照人脸选择无效')
+    for m in manual:
+        if not isinstance(m,dict) or set(m)!={'roi','source'} or not rect(m['roi']) or not source(m['source']):
+            raise ValueError('草稿合照手动区域无效')
+    if len(manual)+sum(p['frame'] is not None for p in people)>20:
+        raise ValueError('草稿合照替换超过 20 处')
 
 
 def tracking_details(payload, tracker):

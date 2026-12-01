@@ -57,7 +57,8 @@ def component_inventory(app, scan):
     for record in scan.get('all_MachO_inspected',[]):
         path=record['path']
         if path in ('Contents/MacOS/PhotoDock',
-                    'Contents/Helpers/PhotoDockFolderPicker.app/Contents/MacOS/PhotoDockFolderPicker'):
+                    'Contents/Helpers/PhotoDockFolderPicker.app/Contents/MacOS/PhotoDockFolderPicker',
+                    'Contents/Helpers/PhotoDockVisionFaces'):
             owner='PhotoDock';selected=['Contents/Resources/Notices/NOTICE.txt']
         elif '/site-packages/' not in path:
             owner='CPython runtime';selected=[n for n in notices if '/Notices/distribution/python/' in n or n.endswith('python3.12/LICENSE.txt')]

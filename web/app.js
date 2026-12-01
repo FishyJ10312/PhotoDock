@@ -28,8 +28,17 @@
   return ys.flatMap((y,row)=>xs.map((x,column)=>({x,y,row:row+1,column:column+1})));
  }
  function reviewMessage(recipe){
+  if(Array.isArray(recipe.replacements)&&recipe.replacements.length){
+   const reports=recipe.fusion_report?.replacements||[],flagged=reports.map((r,i)=>({r,i})).filter(x=>x.r.review?.length);
+   const reasons={seam:'接缝与周围差异较大',low_shift_confidence:'局部对齐把握不足',global_alignment_failed:'整张对齐失败，只做了局部对齐'};
+   return '已用其他照片的真实像素替换 '+reports.length+' 处。'+(flagged.length?flagged.map(({r,i})=>(Number.isInteger(r.person)?'第 '+(r.person+1)+' 人':'区域 '+(i+1))+'：'+r.review.map(k=>reasons[k]||k).join('、')).join('；')+'。请放大到 100% 检查这些位置，必要时换一张来源。':'请放大到 100% 检查发际、领口和背景是否有重影。');
+  }
   if(recipe.remove_brush)return '已按确认的画笔选区，从其他照片恢复真实背景。'+(recipe.remove_brush.tracking?'主图选区已追踪到其他来源照片，并叠加各帧手工修正；追踪仍可能漏选或误选，请检查轮架、腿脚与阴影。':'本次使用逐帧手工涂选，未自动追踪；请检查未涂选照片中的同一主体。')+(recipe.preserve_motion?'流水保留实际可见时段的平均。':'')+'背景始终被遮住时会保留原采样，请检查残影。';
-  return recipe.fusion==='deghost'?'人物按主图姿态保留，背景利用一致的帧降噪；未露出的背景不会凭空补出。运动处可能保留主图噪点或拍摄模糊。':recipe.remove_people?'人物从其他帧中移除；背景始终被遮住或模型漏识别时仍可能留下残影。'+(recipe.preserve_motion?'流水由可见背景采样连续叠加；遮挡处有效曝光时间较短。':'')+(recipe.clean_roi?'选区外保留连续拖影。':'')+(recipe.fusion_report?.person_model?.small_people?.boxes_over_limit>0?'人群密集，部分目标未进行额外细化。':'')+'请检查人物边缘、阴影和背景细节。':recipe.fusion==='clean'?'请检查残影：人物若在多数帧遮住同一背景，仍可能留下轮廓或双腿。异常采样比例不是去人成功率；先逐区查看，再决定是否换一组选片。':'';
+  const match=recipe.fusion_report?.exposure_match,frames=Array.isArray(recipe.alignment)?recipe.alignment:[];
+  const ev=i=>{const v=frames[i]?.exposure_match?.ev;return Number.isFinite(v)?'（'+(v>0?'+':'')+v.toFixed(1)+' EV）':'';};
+  const excluded=(match?.frames_excluded||[]).map(i=>'第 '+(i+1)+' 张'+ev(i)).join('、'),unmatched=(match?.frames_left_unchanged||[]).map(i=>'第 '+(i+1)+' 张').join('、');
+  const exposure=(excluded?excluded+'与主图曝光相差太大（自动匹配范围是比主图暗 2 EV 以内、亮 1 EV 以内），未参与合成；如果光线一直在变，可换一张亮度居中的主图，或关闭曝光匹配按原样平均。':'')+(unmatched?unmatched+'缺少可比较的稳定背景，未做曝光匹配，请检查亮度是否一致。':'');
+  return exposure+(recipe.fusion==='deghost'?'人物按主图姿态保留，背景利用一致的帧降噪；未露出的背景不会凭空补出。运动处可能保留主图噪点或拍摄模糊。':recipe.remove_people?'人物从其他帧中移除；背景始终被遮住或模型漏识别时仍可能留下残影。'+(recipe.preserve_motion?'流水由可见背景采样连续叠加；遮挡处有效曝光时间较短。':'')+(recipe.clean_roi?'选区外保留连续拖影。':'')+(recipe.fusion_report?.person_model?.small_people?.boxes_over_limit>0?'人群密集，部分目标未进行额外细化。':'')+'请检查人物边缘、阴影和背景细节。':recipe.fusion==='clean'?'请检查残影：人物若在多数帧遮住同一背景，仍可能留下轮廓或双腿。异常采样比例不是去人成功率；先逐区查看，再决定是否换一组选片。':'');
  }
  class ComparisonViewer{
   constructor(root){
@@ -80,7 +89,7 @@
    this.title.textContent=(job.preview?'预览':'成片')+'对照 · '+job.id.slice(0,6);
    for(const button of Object.values(this.buttons))button.disabled=true;
    if(!this.root.open)this.root.showModal();
-   this.result.src='/export/'+encodeURIComponent(job.id);
+   this.result.src='/export/'+encodeURIComponent(job.id)+'?file=display';
    if(job.can_compare)this.reference.src=this.result.src+'?file=reference';else this.reference.removeAttribute('src');
    try{
     await Promise.all([this.result.decode(),...(job.can_compare?[this.reference.decode()]:[])]);
@@ -251,7 +260,8 @@
 const $ = (s) => document.querySelector(s);
 let token = $('meta[name="photodock-token"]').content;
 let sessionRenewal=null;
-let state = null, libraryBrowser = null, recentAssets = [], view = 'inbox', selected = [], roi = null, canvasImage = null, dragStart = null, dragPointerId = null, canvasLoadEpoch = 0, canvasMainId = null, canvasLoadingId = null, canvasLoadError = false, serviceOnline = false, composeSubmitting = false, composeSyncPending = false, lastPreviewRequest = null, selectedNames = new Map(), brushEditor = null, brushWasEnabled = false, reviewViewer = null, draftManager = null, reviewFromLibrary = false, reviewRatingsChanged = false, batchRatings = null, autoXmp = null;
+let state = null, pageVersion = (typeof document!=='undefined'&&document.querySelector?.('meta[name="photodock-version"]')?.content)||null, libraryBrowser = null, recentAssets = [], view = 'inbox', selected = [], roi = null, canvasImage = null, dragStart = null, dragPointerId = null, canvasLoadEpoch = 0, canvasMainId = null, canvasLoadingId = null, canvasLoadError = false, serviceOnline = false, composeSubmitting = false, composeSyncPending = false, lastPreviewRequest = null, selectedNames = new Map(), brushEditor = null, brushWasEnabled = false, reviewViewer = null, draftManager = null, reviewFromLibrary = false, reviewRatingsChanged = false, batchRatings = null, autoXmp = null;
+const LABEL_NAMES={red:'红',yellow:'黄',green:'绿',blue:'蓝',purple:'紫'};
 let lastAssets = '', lastJobs = '', credentials = null, toastTimer;
 const comparison = new PhotoDockCompare.ComparisonViewer($('#compare-dialog'));
 const jobHistory = new PhotoDockJobs.JobHistory($('#job-history-dialog'),jobs=>renderJobList(jobs,$('#history-jobs'),'暂无处理记录。'));
@@ -290,9 +300,18 @@ const xmpSync=typeof PhotoDockXmp!=='undefined'?new PhotoDockXmp.XmpSync(documen
 $('#batch-xmp-sync').onclick=()=>{if(batchRatings&&!batchRatings.busy&&batchRatings.selected.size)xmpSync?.open([...batchRatings.selected.values()]);};
 const assetDetails=typeof PhotoDockAssetDetails!=='undefined'?new PhotoDockAssetDetails.AssetDetails(document,api):null;
 if(typeof PhotoDockLibrary!=='undefined')libraryBrowser=new PhotoDockLibrary.LibraryBrowser(document,api,()=>{if(state){state.assets=libraryBrowser.merge(recentAssets);renderAssets();}});
+function applyFlags(saved){
+ const update=rows=>rows.map(a=>a.id===saved.id?{...a,...saved}:a);
+ recentAssets=update(recentAssets);if(state)state.assets=update(state.assets);
+ if(libraryBrowser){libraryBrowser.rows=update(libraryBrowser.rows);if(libraryBrowser.selected.has(saved.id))libraryBrowser.selected.set(saved.id,{...libraryBrowser.selected.get(saved.id),...saved});}
+ renderAssets();
+ if(reviewViewer?.root.open)reviewRatingsChanged=true;
+ else{const f=libraryBrowser?.display?.filters;if(f&&(f.flag_filter||f.label_filter))libraryBrowser.load(f);}
+}
 if(typeof PhotoDockReview!=='undefined')reviewViewer=new PhotoDockReview.ReviewViewer(document,api,{
  onXmpStatus:()=>{autoXmp?.paint();autoXmp?.soon();},
  onXmp:asset=>xmpSync?.open([asset]),
+ onFlag:saved=>applyFlags(saved),
  loadImage:(id,asset)=>PhotoDockReview.loadReviewImage(fetch,id,token,asset),
  canPage:delta=>reviewFromLibrary&&!!libraryBrowser?.display&&!libraryBrowser.loading&&(delta>0?!!libraryBrowser.display.next:libraryBrowser.display.index>0),
  page:async delta=>{const previous=libraryBrowser.display;await libraryBrowser.navigate(delta);if(libraryBrowser.display===previous)throw Error('下一页未能读取，请重试');return libraryBrowser.rows;},
@@ -312,7 +331,7 @@ if(typeof PhotoDockReview!=='undefined')reviewViewer=new PhotoDockReview.ReviewV
    reviewRatingsChanged=false;
   }
  },
- onClose:()=>{if(reviewRatingsChanged&&libraryBrowser?.display?.filters.rating_filter)libraryBrowser.load(libraryBrowser.display.filters);reviewRatingsChanged=false;}
+ onClose:()=>{if(reviewRatingsChanged&&['rating_filter','flag_filter','label_filter'].some(k=>libraryBrowser?.display?.filters[k]))libraryBrowser.load(libraryBrowser.display.filters);reviewRatingsChanged=false;}
 });
 function applyBatchRatings(rows){
  const byId=new Map(rows.map(a=>[a.id,a])),update=list=>list.map(a=>byId.has(a.id)?{...a,...byId.get(a.id)}:a);
@@ -328,13 +347,13 @@ function applyBatchRatings(rows){
  else if(pending)libraryBrowser.load(...pending);
 }
 if(typeof PhotoDockBatch!=='undefined')batchRatings=new PhotoDockBatch.BatchRatings(document,api,{rows:()=>libraryBrowser?.rows||[],render:renderAssets,onSaved:applyBatchRatings});
-function showView(name){document.dispatchEvent(new CustomEvent("photodock:viewchange",{detail:{name}}));view=name; for(const el of document.querySelectorAll('.view'))el.classList.toggle('hidden',el.id!==name+'-view'); for(const el of document.querySelectorAll('.nav')){el.classList.toggle('active',el.dataset.view===name);if(el.dataset.view===name)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');} $('#breadcrumb').innerHTML='工作空间 <em>/</em> '+({inbox:'无线收件箱',library:'照片库',studio:'计算暗房',settings:'存储与连接',imports:'自动导入'}[name]); importControls?.setVisible(name==='imports'); libraryBrowser?.setVisible(name==='library'); if(name==='settings')fillSettings(); if(name==='studio')renderCanvas(); window.scrollTo({top:0});}
+function showView(name){document.dispatchEvent(new CustomEvent("photodock:viewchange",{detail:{name}}));view=name; for(const el of document.querySelectorAll('.view'))el.classList.toggle('hidden',el.id!==name+'-view'); for(const el of document.querySelectorAll('.nav')){el.classList.toggle('active',el.dataset.view===name);if(el.dataset.view===name)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');} $('#breadcrumb').innerHTML='工作空间 <em>/</em> '+({inbox:'无线收件箱',library:'照片库',studio:'计算暗房',settings:'存储与连接',imports:'拷卡导入'}[name]); importControls?.setVisible(name==='imports'); libraryBrowser?.setVisible(name==='library'); if(name==='settings')fillSettings(); if(name==='studio')renderCanvas(); window.scrollTo({top:0});}
 document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>showView(el.dataset.view));
 document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>showView(el.dataset.go));
 $('#help-btn').onclick=$('#connection-btn').onclick=()=>showView('settings');
 $('#open-studio').onclick=()=>showView('studio');
 $('#clear-selection').onclick=()=>changeSelection([]);
-function photo(a, selectable=false){const index=selected.indexOf(a.id);return `<article class="asset-card">${selectable&&batchRatings?.enabled?`<label class="batch-card-check"><input type="checkbox" data-batch-id="${esc(a.id)}" aria-label="${esc('批量标记选择：'+a.name)}" ${batchRatings.selected.has(a.id)?'checked':''}><span>批选</span></label>`:''}<button class="photo${index>=0?' selected':''}" data-id="${a.id}" ${selectable?'data-select="true"':''} title="${esc(a.name)}"><div>${a.preview?`<img src="/preview/${a.id}" alt="${esc(a.name)}" loading="lazy">`:`<div class="photo-placeholder">${esc(a.kind.toUpperCase())}</div>`}</div>${index>=0?`<span class="select-badge">${index+1}</span>`:''}<div class="photo-meta"><b class="photo-name">${esc(a.name)}</b><div class="photo-sub"><span>${bytes(a.bytes)}</span><span>${a.backup==='done'?'原片副本 ✓':a.backup==='pending'?'副本待复制':a.backup==='error'?'副本待重试':a.kind==='raw'&&!a.preview?'暂无缩略图 · 可尝试放大':'已归档'}</span></div></div></button><div class="asset-card-actions"><button type="button" class="asset-review-trigger" data-review-id="${esc(a.id)}" aria-label="${esc('放大查看：'+a.name)}" aria-haspopup="dialog">放大查看</button><span class="asset-rating" aria-label="${a.rating? a.rating+' 星':'未评级'}">${a.rating?'★'.repeat(a.rating):'未评级'}</span><button type="button" class="asset-details-trigger" data-asset-info="${esc(a.id)}" aria-label="${esc('查看文件详情：'+a.name)}" aria-haspopup="dialog">文件详情 ↗</button></div><span class="asset-xmp-state" data-xmp-asset="${esc(a.id)}" data-xmp-rating="${a.rating||0}">评级后自动保存 XMP</span></article>`;}
+function photo(a, selectable=false){const index=selected.indexOf(a.id);return `<article class="asset-card">${selectable&&batchRatings?.enabled?`<label class="batch-card-check"><input type="checkbox" data-batch-id="${esc(a.id)}" aria-label="${esc('批量标记选择：'+a.name)}" ${batchRatings.selected.has(a.id)?'checked':''}><span>批选</span></label>`:''}<button class="photo${index>=0?' selected':''}" data-id="${a.id}" ${selectable?'data-select="true"':''} title="${esc(a.name)}"><div>${a.preview?`<img src="/preview/${a.id}" alt="${esc(a.name)}" loading="lazy">`:`<div class="photo-placeholder">${esc(a.kind.toUpperCase())}</div>`}</div>${index>=0?`<span class="select-badge">${index+1}</span>`:''}<div class="photo-meta"><b class="photo-name">${esc(a.name)}</b><div class="photo-sub"><span>${bytes(a.bytes)}</span><span>${a.backup==='done'?'原片副本 ✓':a.backup==='pending'?'副本待复制':a.backup==='error'?'副本待重试':a.kind==='raw'&&!a.preview?'暂无缩略图 · 可尝试放大':'已归档'}</span></div></div></button><div class="asset-card-actions"><button type="button" class="asset-review-trigger" data-review-id="${esc(a.id)}" aria-label="${esc('放大查看：'+a.name)}" aria-haspopup="dialog">放大查看</button><span class="asset-rating" aria-label="${a.rating? a.rating+' 星':'未评级'}">${a.flag?`<i class="asset-flag asset-flag-${esc(a.flag)}" title="${a.flag==='pick'?'已选中':'已拒绝'}">${a.flag==='pick'?'⚑':'✕'}</i>`:''}${a.label?`<i class="asset-label asset-label-${esc(a.label)}" title="${esc(LABEL_NAMES[a.label]||'')}色标"></i>`:''}${a.rating?'★'.repeat(a.rating):'未评级'}</span><button type="button" class="asset-details-trigger" data-asset-info="${esc(a.id)}" aria-label="${esc('查看文件详情：'+a.name)}" aria-haspopup="dialog">文件详情 ↗</button></div>${a.kind==='raw'?`<span class="asset-xmp-state" data-xmp-asset="${esc(a.id)}" data-xmp-rating="${a.rating||0}">评级后自动保存 XMP</span>`:`<span class="asset-xmp-state asset-local-rating">星级保存在 PhotoDock</span>`}</article>`;}
 function studioSelectionBusy(){return composeSubmitting;}
 function changeSelection(next){
  if(studioSelectionBusy()||!Array.isArray(next)||next.some(id=>typeof id!=='string'))return false;
@@ -343,6 +362,7 @@ function changeSelection(next){
  if(typeof stopCanvasDrag==='function')stopCanvasDrag();else dragStart=null;
  libraryBrowser?.capture(next,state?.assets||[]);
  selected=next;
+ if(globalThis.PhotoDockGroupRescue?.plan?.sync(selected)&&typeof renderFaceRescue==='function')renderFaceRescue();
  brushEditor?.setSelection(selected,state?.assets||[]);
  for(const id of selectedNames.keys())if(!selected.includes(id))selectedNames.delete(id);
  if(mainChanged){roi=null;canvasImage=null;canvasMainId=null;canvasLoadingId=null;canvasLoadError=false;++canvasLoadEpoch;}
@@ -421,9 +441,14 @@ function renderJobList(jobs,container,empty='先生成预览，确认选区后�
   const pending=jobCancellation.isPending(j.id),message=jobCancellation.message(j.id);
   const stop=j.can_cancel?'<button type="button" class="button secondary" data-cancel-job="'+esc(j.id)+'" aria-label="停止处理：这次'+(j.preview?'预览':'成片')+'"'+(pending?' disabled aria-busy="true"':'')+'>'+(pending?'正在请求…':'停止处理')+'</button>':'';
   const actions=j.status==='done'?'<button type="button" class="button secondary" data-view-result="'+esc(j.id)+'">查看'+(j.preview?'预览':'成片')+' ↗</button><a class="text-btn" href="/export/'+esc(j.id)+'" download="PhotoDock-'+esc(j.mode)+'-'+esc(j.id.slice(0,6))+'.'+esc(j.format||'jpg')+'">下载图像</a><a class="text-btn" href="/export/'+esc(j.id)+'?file=recipe" download="PhotoDock-'+esc(j.id.slice(0,6))+'.json">下载参数</a>'+(j.can_compare?'<button type="button" class="text-btn" data-compare="'+esc(j.id)+'" aria-haspopup="dialog">对比主图</button>':''):stop;
-  return '<div class="job card" data-job-row="'+esc(j.id)+'">'+(j.status==='done'?'<img class="job-thumb" data-result="'+esc(j.id)+'" src="/export/'+esc(j.id)+'" alt="合成结果">':'')+'<div class="job-info"><h4 tabindex="-1">'+esc(title)+'</h4><p>'+esc(message||j.error||(j.status==='cancelling'?'等待当前步骤结束并释放资源，选片和草稿保留。':String(j.created||'').replace('T',' ')))+'</p></div>'+(actions?'<div class="job-actions">'+actions+'</div>':'')+'</div>';
+  const failed=Array.isArray(j.alignment_failures)&&j.alignment_failures.length?j.alignment_failures:null;
+  const sameSelection=failed&&Array.isArray(j.ids)&&j.ids.length===selected.length&&j.ids.every((id,i)=>id===selected[i]);
+  const failedList=failed?'<ul class="job-failures">'+failed.map(f=>'<li><span>第 '+(f.index+1)+' 张 · '+esc(f.name||f.id)+'</span><button type="button" class="text-btn" data-review-failed="'+esc(j.id)+'" data-failed-id="'+esc(f.id)+'">100% 查看 ↗</button></li>').join('')+'</ul>'+(j.alignment_can_exclude?(sameSelection?'<button type="button" class="button secondary" data-exclude-failed="'+esc(j.id)+'">从选片中排除这 '+failed.length+' 张</button>':'<p class="subtle">当前选片已变化，如需排除请回到这组照片。</p>'):''):'';
+  return '<div class="job card" data-job-row="'+esc(j.id)+'">'+(j.status==='done'?'<img class="job-thumb" data-result="'+esc(j.id)+'" src="/export/'+esc(j.id)+'?file=display" alt="合成结果">':'')+'<div class="job-info"><h4 tabindex="-1">'+esc(title)+'</h4><p>'+esc(message||j.error||(j.status==='cancelling'?'等待当前步骤结束并释放资源，选片和草稿保留。':String(j.created||'').replace('T',' ')))+'</p>'+failedList+'</div>'+(actions?'<div class="job-actions">'+actions+'</div>':'')+'</div>';
  }).join(''):'<div class="empty"><p>'+esc(empty)+'</p></div>';
  for(const button of container.querySelectorAll('[data-compare],[data-view-result]'))button.onclick=()=>{const id=button.dataset.compare||button.dataset.viewResult;const job=rows.find(j=>j.id===id);if(job)comparison.open({...job,draftNotice:job.preview?previewDraftNotice(job):''});};
+ for(const button of container.querySelectorAll('[data-review-failed]'))button.onclick=()=>{const job=rows.find(j=>j.id===button.dataset.reviewFailed);if(!job||typeof reviewViewer==='undefined'||!reviewViewer)return;const known=[...(libraryBrowser?.rows||[]),...(state?.assets||[])];const asset=id=>known.find(a=>a.id===id)||{id,name:(job.alignment_failures.find(f=>f.id===id)||{}).name||id,kind:'photo'};reviewFromLibrary=false;reviewViewer.open(button.dataset.failedId,[job.ids[0],...job.alignment_failures.map(f=>f.id)].map(asset),button);};
+ for(const button of container.querySelectorAll('[data-exclude-failed]'))button.onclick=()=>{const job=rows.find(j=>j.id===button.dataset.excludeFailed);if(!job)return;const drop=new Set(job.alignment_failures.map(f=>f.id));if(changeSelection(selected.filter(id=>!drop.has(id))))toast('已从选片中排除 '+drop.size+' 张。确认后点击生成预览重新计算，其余设置和草稿保留。');};
  for(const button of container.querySelectorAll('[data-cancel-job]'))button.onclick=()=>{if(!button.disabled)return jobCancellation.request(button.dataset.cancelJob);};
  if(focusedRow&&(doc.activeElement===doc.body||doc.activeElement===doc.querySelector('dialog[open]'))){
   const row=Array.from(container.querySelectorAll('[data-job-row]')).find(el=>el.dataset.jobRow===focusedRow);
@@ -432,11 +457,11 @@ function renderJobList(jobs,container,empty='先生成预览，确认选区后�
  }
 }
 function renderJobs(){renderJobList(state.jobs,$('#jobs'));}
-async function refresh(){try{const r=await fetch('/api/state');if(!r.ok)throw Error('本地服务不可用');const nextState=await r.json();if(!state&&nextState.people_model===false)$('#people-check').checked=false;state=nextState;recentAssets=state.assets;renderRecentBatches();if(libraryBrowser){state.assets=libraryBrowser.merge(recentAssets);libraryBrowser.observeTotal(state.counts.total);}serviceOnline=true;syncConnection();$('#receive-dot').classList.toggle('live',state.running);$('#receive-label').textContent=state.running?'接收服务运行中':'接收服务未开启';$('#receiver-title').textContent=state.running?(state.clients?'相机已连接，准备接收。':'一切就绪，等待相机。'):'给你的相机，一个归处。';$('#receiver-description').innerHTML=state.running?'保持相机与电脑处于同一可访问的局域网。<br>新文件将在完整接收后自动归档。':'开启接收后，在相机中配置一次 FTP 连接。<br>之后由相机自动推送待传照片。';$('#receiver-toggle').innerHTML=state.running?'暂停接收 <span>Ⅱ</span>':'开启无线接收 <span>↗</span>';$('#client-status').textContent=state.clients?`${state.clients} 个相机连接`:'尚无相机连接';$('#nav-count').textContent=state.counts.total;$('#count-total').textContent=state.counts.total;$('#count-size').textContent=bytes(state.counts.bytes);$('#count-backup').textContent=state.config.nas?(state.counts.backed_up||0):'—';$('#backup-caption').textContent=state.config.nas?`原片已校验 · XMP ${(state.xmp_backups?.done||0)+(state.xmp_backups?.versioned||0)} 份${state.xmp_backups?.versioned?` · ${state.xmp_backups.versioned} 另存版本`:''}`:'尚未设置副本目录';$('#count-pending').textContent=state.pending_count;$('#path-label').textContent=state.config.library;$('#nas-label').textContent=state.config.nas||'连接已挂载的共享文件夹';$('#nas-tag').textContent=state.config.nas?'已设置':'未设置';$('#events').innerHTML=state.events.length?state.events.slice(0,6).map(e=>`<div class="event ${esc(e.level)}"><time>${esc(e.at.slice(11))}</time><span>${esc(e.message)}</span></div>`).join(''):'<div class="event"><span class="subtle">尚无活动。开启接收或导入照片后，这里会记录实际结果。</span></div>';const ah=JSON.stringify(state.assets);if(ah!==lastAssets){lastAssets=ah;renderAssets();}const jh=JSON.stringify(state.jobs);if(jh!==lastJobs){lastJobs=jh;renderJobs();}updateComposeControls();if(state.config.nas&&!state.config.nas_identity){$('#nas-tag').textContent='需确认目录';$('#backup-caption').textContent='请核对 NAS 目录并保存设置';}if(state.storage_error){$('#receive-dot').classList.remove('live');$('#receive-label').textContent='收件存储故障，已拒绝新上传';$('#receiver-title').textContent='收件已暂停：存储不可写';$('#receiver-description').textContent='已收到的文件保留。释放空间后点击重试。'+state.storage_error;}}catch(e){serviceOnline=false;updateComposeControls();$('#receive-label').textContent='与本地服务断开';$('#receive-dot').classList.remove('live');}}
+async function refresh(){try{const r=await fetch('/api/state');if(!r.ok)throw Error('本地服务不可用');const nextState=await r.json();if(!state&&nextState.people_model===false)$('#people-check').checked=false;state=nextState;recentAssets=state.assets;renderRecentBatches();if(libraryBrowser){state.assets=libraryBrowser.merge(recentAssets);libraryBrowser.observeTotal(state.counts.total);}serviceOnline=true;syncConnection();$('#receive-dot').classList.toggle('live',state.running);$('#receive-label').textContent=state.running?'接收服务运行中':'接收服务未开启';$('#receiver-title').textContent=state.running?(state.clients?'相机已连接，准备接收。':'一切就绪，等待相机。'):'给你的相机，一个归处。';$('#receiver-description').innerHTML=state.running?'保持相机与电脑处于同一可访问的局域网。<br>新文件将在完整接收后自动归档。':'开启接收后，在相机中配置一次 FTP 连接。<br>之后由相机自动推送待传照片。';$('#receiver-toggle').innerHTML=state.running?'暂停接收 <span>Ⅱ</span>':'开启无线接收 <span>↗</span>';$('#client-status').textContent=state.clients?`${state.clients} 个相机连接`:'尚无相机连接';$('#nav-count').textContent=state.counts.total;$('#count-total').textContent=state.counts.total;$('#count-size').textContent=bytes(state.counts.bytes);$('#count-backup').textContent=state.config.nas?(state.counts.backed_up||0):'—';$('#backup-caption').textContent=state.config.nas?`原片已校验 · XMP ${(state.xmp_backups?.done||0)+(state.xmp_backups?.versioned||0)} 份${state.xmp_backups?.versioned?` · ${state.xmp_backups.versioned} 另存版本`:''}`:'尚未设置副本目录';$('#count-pending').textContent=state.pending_count;$('#path-label').textContent=state.config.library;$('#path-label').title=state.config.library;$('#path-label').classList.add('route-path');$('#nas-label').textContent=state.config.nas||'连接已挂载的共享文件夹';$('#nas-label').title=state.config.nas||'';$('#nas-label').classList.toggle('route-path',!!state.config.nas);$('#nas-tag').textContent=state.config.nas?'已设置':'未设置';$('#events').innerHTML=state.events.length?state.events.slice(0,6).map(e=>`<div class="event ${esc(e.level)}"><time>${esc(e.at.slice(11))}</time><span>${esc(e.message)}</span></div>`).join(''):'<div class="event"><span class="subtle">尚无活动。开启接收或导入照片后，这里会记录实际结果。</span></div>';const ah=JSON.stringify(state.assets);if(ah!==lastAssets){lastAssets=ah;renderAssets();}const jh=JSON.stringify(state.jobs);if(jh!==lastJobs){lastJobs=jh;renderJobs();}updateComposeControls();if(state.config.nas&&!state.config.nas_identity){$('#nas-tag').textContent='需确认目录';$('#backup-caption').textContent='请核对 NAS 目录并保存设置';}if(state.storage_error){$('#receive-dot').classList.remove('live');$('#receive-label').textContent='收件存储故障，已拒绝新上传';$('#receiver-title').textContent='收件已暂停：存储不可写';$('#receiver-description').textContent='已收到的文件保留。释放空间后点击重试。'+state.storage_error;}}catch(e){serviceOnline=false;updateComposeControls();$('#receive-label').textContent='与本地服务断开';$('#receive-dot').classList.remove('live');}}
 $('#receiver-toggle').onclick=guarded(async()=>{const btn=$('#receiver-toggle');btn.disabled=true;try{await api('/api/receiver',{start:!state.running});await refresh();}finally{btn.disabled=false;}});
 $('#retry-btn').onclick=guarded(async()=>{await api('/api/retry');toast('已安排重试，离线目录恢复后会继续处理');await refresh();});
 async function importFiles(files){let n=0; for(const file of files){toast(`正在上传 ${n+1}/${files.length}：${file.name}`);const r=await fetch('/api/import?name='+encodeURIComponent(file.name),{method:'POST',headers:{'X-PhotoDock-Token':token},body:file});const j=await r.json();if(!r.ok)throw Error(j.error);n++;}toast(`${n} 个文件已上传，正在校验与归档`);await refresh();}
-document.querySelectorAll('.import-trigger').forEach(b=>b.onclick=()=>$('#file-input').click());$('#file-input').onchange=guarded(async e=>{await importFiles(Array.from(e.target.files));e.target.value='';});
+document.querySelectorAll('.import-trigger').forEach(b=>b.onclick=()=>$('#file-input').click());document.querySelectorAll('[data-go-import]').forEach(b=>b.onclick=()=>showView('imports'));$('#file-input').onchange=guarded(async e=>{await importFiles(Array.from(e.target.files));e.target.value='';});
 $('#dropzone').onclick=()=>$('#file-input').click();$('#dropzone').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file-input').click();}};
 for(const event of ['dragenter','dragover'])document.body.addEventListener(event,e=>{e.preventDefault();$('#dropzone').classList.add('over');});
 document.body.addEventListener('dragleave',()=>$('#dropzone').classList.remove('over'));
@@ -483,6 +508,7 @@ if(!storageSettings){
  for(const control of $('#settings-form').querySelectorAll('input,button,select'))control.disabled=true;
  $('#settings-form').onsubmit=e=>{e.preventDefault();toast('请正常关闭旧启动窗口后重启新版，再修改存储设置',true);};
 }
+$('#regenerate-password').onclick=guarded(async()=>{const b=$('#regenerate-password');if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='确认更换';toast('更换后相机需填写新密码；再点一次「确认更换」。');setTimeout(()=>{if(b.dataset.confirm==='1'){b.dataset.confirm='';b.textContent='更换';}},6000);return;}b.dataset.confirm='';b.textContent='更换';credentials=await api('/api/credentials/regenerate');$('#server-password').textContent=credentials.password;$('#show-password').textContent='隐藏';toast('FTP 密码已更换，请在相机上填写新密码。');});
 $('#show-password').onclick=guarded(async()=>{if(credentials){credentials=null;$('#server-password').textContent='••••••••••••';$('#show-password').textContent='显示';}else{credentials=await api('/api/credentials');$('#server-password').textContent=credentials.password;$('#show-password').textContent='隐藏';}});
 $('#copy-address').onclick=guarded(async()=>{await navigator.clipboard.writeText($('#server-address').textContent);toast('服务器地址已复制');});
 function renderCanvas(){
@@ -538,8 +564,9 @@ function switchRegionPurpose(purpose){
 // This exact payload is used for submission and draft identity, including future mode options.
 function composeParams(preview){
  const mode=$('input[name="mode"]:checked').value;
+ const replacements=mode==='portrait'?globalThis.PhotoDockGroupRescue?.plan?.replacements(selected)||null:null;
  const brush=mode==='long'&&$('#fusion-mode').value==='clean'?brushEditor?.payload():null;
- return {mode,preserve_motion:mode==='long'&&$('#fusion-mode').value==='clean'&&($('#people-check').checked||!!brush)&&$('#preserve-motion-check').checked,small_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked&&$('#small-people-check').checked,remove_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked,clean_roi:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#clean-region-check').checked?roi?.slice()||null:null,shadow_cleanup:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#shadow-check').checked,detail_roi:detailRegionActive()?roi?.slice()||null:null,fusion:mode==='long'?$('#fusion-mode').value:'smooth',ids:[...selected],roi:mode==='portrait'?roi?.slice()||null:null,protect_roi:mode==='long'&&$('#protect-check').checked?roi?.slice()||null:null,align:$('#align-check').checked,preview,format:$('#export-format').value,feather:Number($('#feather-input').value)/100,...(brush?{remove_brush:brush}:{})};
+ return {mode,preserve_motion:mode==='long'&&$('#fusion-mode').value==='clean'&&($('#people-check').checked||!!brush)&&$('#preserve-motion-check').checked,small_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked&&$('#small-people-check').checked,remove_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked,clean_roi:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#clean-region-check').checked?roi?.slice()||null:null,shadow_cleanup:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#shadow-check').checked,detail_roi:detailRegionActive()?roi?.slice()||null:null,fusion:mode==='long'?$('#fusion-mode').value:'smooth',ids:[...selected],roi:mode==='portrait'&&!replacements?roi?.slice()||null:null,protect_roi:mode==='long'&&$('#protect-check').checked?roi?.slice()||null:null,align:$('#align-check').checked,match_exposure:mode==='long'&&$('#fusion-mode').value==='smooth'&&!!$('#match-exposure-check')?.checked,preview,format:$('#export-format').value,feather:Number($('#feather-input').value)/100,...(brush?{remove_brush:brush}:{}),...(replacements?{replacements}:{})};
 }
 function composeDraftKey(){return JSON.stringify(composeParams(false));}
 function previewDraftNotice(job){
@@ -560,20 +587,24 @@ function previewDraftFeedback(){
 // One readiness rule drives both buttons and the final submission check.
 function composeProblem(){
  if(!state||!serviceOnline)return '正在等待本地服务连接，请稍候。';
- if(state.version!=='0.4.62')return '请关闭旧启动窗口并重启 v0.4.62，然后刷新页面。';
+ if(pageVersion&&state.version!==pageVersion)return '本地服务版本 v'+state.version+' 与页面不一致，请重启 PhotoDock 后刷新页面。';
  if(!state.imaging)return '图像处理依赖尚未安装，请先完成安装。';
  if(composeSubmitting)return '正在提交，请稍候。';
  if(composeSyncPending)return '正在确认处理任务状态，请稍候。';
  if(state.jobs.some(j=>j.status==='queued'||j.status==='running'||j.status==='cancelling'))return '已有处理任务，请等它完成或停止后再开始。';
  const mode=$('input[name="mode"]:checked').value;
- if(mode==='portrait'&&selected.length!==2)return '合照救片需要恰好 2 张：先选主图，再选来源图。';
+ const rescueProblem=mode==='portrait'?globalThis.PhotoDockGroupRescue?.plan?.problem(selected)??null:null;
+ if(rescueProblem)return rescueProblem;
+ if(mode==='portrait'&&rescueProblem===null&&selected.length!==2)return '合照救片需要恰好 2 张：先选主图，再选来源图。多张连拍请先检测闭眼，或把框选加入替换列表。';
  if(mode==='long'&&$('#fusion-mode').value==='clean'&&selected.length<5)return '清除偶发物体至少需要 5 张，建议选择 8–15 张。';
  if(selected.length<2)return '请先选择至少 2 张照片，第一张作为主图。';
  if(selected.length>30)return '一次最多处理 30 张，请减少选片。';
  if(mode==='long'&&$('#fusion-mode').value==='clean'&&state.people_model===false&&$('#people-check').checked)return '此草稿启用了自动人像识别。请取消该选项，使用框选或画笔继续。';
  const assets=selected.map(id=>state.assets.find(a=>a.id===id));
  if(assets.some(a=>!a))return '部分选片不在当前列表，请回照片库重新选择。';
- if(assets.some(a=>! /\.(jpe?g|png|tiff?)$/i.test(a.name)))return '合成支持 JPEG、PNG、TIFF；请取消选中的 RAW、HEIF 或视频。';
+ if(assets.some(a=>! /\.(jpe?g|png|tiff?|heic|heif|hif|arw)$/i.test(a.name)))return '合成支持 JPEG、PNG、TIFF、HEIF 和 Sony ARW；请取消选中的视频或其他 RAW。';
+ if($('#export-format').value==='tiff16'&&(mode!=='long'||$('#fusion-mode').value!=='smooth'))return '原尺寸 16 位 TIFF 目前只用于计算长曝光的连续拖影；请改用 JPEG/PNG，或切换到连续拖影。';
+ if(assets.some(a=>/\.arw$/i.test(a.name))&&!assets.every(a=>/\.arw$/i.test(a.name)))return 'ARW 请单独成组合成，不要和 JPEG、PNG、TIFF、HEIF 混选，否则色调不一致。';
  if(brushEditor?.enabled){
   if(mode!=='long'||$('#fusion-mode').value!=='clean')return '画笔移除需要计算长曝光的清除模式，或先关闭画笔选择。';
   if($('#protect-check').checked||$('#clean-region-check').checked||$('#detail-check')?.checked)return '画笔移除与矩形选区分别使用，请关闭其他选区用途。';
@@ -583,7 +614,7 @@ function composeProblem(){
  const localClean=mode==='long'&&$('#fusion-mode').value==='clean'&&$('#clean-region-check').checked;
  const localDetail=detailRegionActive();
  if(localDetail&&($('#protect-check').checked||localClean||$('#shadow-check').checked))return '静态细节选区与保护、局部清除、暗部残影清理分别使用，请只选择一种用途。';
- const needsRegion=mode==='portrait'||(mode==='long'&&$('#protect-check').checked)||localClean||localDetail;
+ const needsRegion=(mode==='portrait'&&rescueProblem===null)||(mode==='long'&&$('#protect-check').checked)||localClean||localDetail;
  if(needsRegion){
   if(!canvasReady())return canvasLoadError?'主图未能加载，请重新进入计算暗房重试。':'请等待主图加载完成后框选区域。';
   if(!roi)return mode==='portrait'?'请在主图上框选要替换的区域。':localDetail?'请框选车架、建筑等静态细节，避开流水和移动人物。':localClean?'请框选路人的完整移动范围，框外保留流水拖影。':'请在主图上框选要保护的区域。';
@@ -594,6 +625,7 @@ function composeProblem(){
 }
 function updateComposeControls(){
  if(typeof updateSelectionControls==='function')updateSelectionControls();
+ if(typeof updateFaceRescueControls==='function')updateFaceRescueControls();
  if(brushEditor){
   // Freeze only until the POST is acknowledged. A running job owns its saved
   // snapshot; the photographer may prepare a different draft meanwhile.
@@ -635,7 +667,45 @@ function updateComposeControls(){
  $('#compose-btn').textContent=composeSubmitting?'正在提交…':'导出成片 →';
  if(typeof draftManager!=='undefined')draftManager?.observe();
 }
-function drawCanvas(){updateComposeControls();if(!canvasReady())return;const c=$('#roi-canvas');c.width=canvasImage.width;c.height=canvasImage.height;const x=c.getContext('2d');x.drawImage(canvasImage,0,0);if(roi&&!brushEditor?.enabled){x.fillStyle='#88bb5540';x.strokeStyle='#ccff88';x.lineWidth=2;x.fillRect(roi[0]*c.width,roi[1]*c.height,(roi[2]-roi[0])*c.width,(roi[3]-roi[1])*c.height);x.strokeRect(roi[0]*c.width,roi[1]*c.height,(roi[2]-roi[0])*c.width,(roi[3]-roi[1])*c.height);}}
+function drawCanvas(){updateComposeControls();if(!canvasReady())return;const c=$('#roi-canvas');c.width=canvasImage.width;c.height=canvasImage.height;const x=c.getContext('2d');x.drawImage(canvasImage,0,0);if(roi&&!brushEditor?.enabled){x.fillStyle='#88bb5540';x.strokeStyle='#ccff88';x.lineWidth=2;x.fillRect(roi[0]*c.width,roi[1]*c.height,(roi[2]-roi[0])*c.width,(roi[3]-roi[1])*c.height);x.strokeRect(roi[0]*c.width,roi[1]*c.height,(roi[2]-roi[0])*c.width,(roi[3]-roi[1])*c.height);}if(typeof drawFaceOverlay==='function')drawFaceOverlay(x,c);}
+// Face boxes from the closed-eye check, numbered like the list beside the canvas.
+function drawFaceOverlay(x,c){
+ const groupRescue=globalThis.PhotoDockGroupRescue?.plan;
+ if($('input[name="mode"]:checked')?.value!=='portrait'||!groupRescue?.matches(selected))return;
+ const colours={replace:'#ffcc33',no_open_source:'#ff6655',ok:'#88dd77',unknown:'#bbbbbb'};
+ x.lineWidth=Math.max(2,c.width/400);x.font=Math.round(Math.max(14,c.width/50))+'px sans-serif';
+ for(const p of groupRescue.people){const [bx,by,bw,bh]=p.box;x.strokeStyle=x.fillStyle=colours[p.status]||'#bbbbbb';x.strokeRect(bx*c.width,by*c.height,bw*c.width,bh*c.height);x.fillText(String(p.person+1),bx*c.width,Math.max(14,by*c.height-4));}
+ x.setLineDash([6,4]);x.strokeStyle='#ffffff';
+ for(const r of groupRescue.replacements(selected)||[])x.strokeRect(r.roi[0]*c.width,r.roi[1]*c.height,(r.roi[2]-r.roi[0])*c.width,(r.roi[3]-r.roi[1])*c.height);
+ x.setLineDash([]);
+}
+function updateFaceRescueControls(){
+ if(!globalThis.PhotoDockGroupRescue?.plan)return;
+ const field=$('#face-rescue-field');if(!field)return;
+ const portrait=$('input[name="mode"]:checked')?.value==='portrait';field.classList.toggle('hidden',!portrait);
+ const detect=$('#face-detect-btn');
+ if(detect&&!detect.dataset?.busy){detect.hidden=!state?.face_analysis;detect.disabled=composeSubmitting||!serviceOnline||selected.length<2||selected.length>10;}
+ const source=$('#face-add-source');
+ // Rebuild only when the frame count changes, so an open menu keeps its focus.
+ if(source?.options&&source.options.length!==Math.max(0,selected.length-1)){const keep=source.value;source.innerHTML=selected.slice(1).map((id,i)=>`<option value="${i+1}">来源：第 ${i+2} 张</option>`).join('');if([...source.options].some(o=>o.value===keep))source.value=keep;}
+ const add=$('#face-add-roi');if(add)add.disabled=composeSubmitting||selected.length<2||selected.length>10||!roi||!canvasReady();
+}
+function renderFaceRescue(){
+ const groupRescue=globalThis.PhotoDockGroupRescue?.plan;
+ if(!groupRescue)return;
+ updateFaceRescueControls();
+ const list=$('#face-results');if(!list)return;
+ const active=groupRescue?.matches(selected);
+ const statusText={replace:'闭眼，已推荐替换',no_open_source:'闭眼，其他照片中没有清楚睁眼且正对镜头的',ok:'睁眼',uncertain:'可能眯眼或半闭，请放大确认',unknown:'无法判断眼睛'};
+ const rows=active?groupRescue.people.map(p=>{const chosen=groupRescue.choices.get(p.person)||0;
+  const options=['<option value="0">保留主图</option>',...p.frames.filter(f=>f>0).map(f=>`<option value="${f}"${f===chosen?' selected':''}>换成第 ${f+1} 张${f===p.recommended_frame?'（推荐）':f===p.suggested_frame?'（可选）':''}</option>`)].join('');
+  return `<li class="face-row face-${esc(p.status)}"><span>第 ${p.person+1} 人 · ${esc(statusText[p.status]||'')}</span><select data-face-person="${p.person}" aria-label="第 ${p.person+1} 人的来源照片">${options}</select></li>`;}):[];
+ if(active)groupRescue.manual.forEach((m,i)=>rows.push(`<li class="face-row"><span>手动区域 ${i+1} · 第 ${m.source+1} 张</span><button type="button" class="text-btn" data-face-remove="${i}">移除</button></li>`));
+ const summary=active?groupRescue.summary():'';
+ list.innerHTML=(summary?`<p class="field-note">${esc(summary)}</p>`:'')+(rows.length?`<ul class="face-list">${rows.join('')}</ul>`:'');
+ for(const s of list.querySelectorAll('[data-face-person]'))s.onchange=()=>{groupRescue.choose(Number(s.dataset.facePerson),Number(s.value));drawCanvas();};
+ for(const b of list.querySelectorAll('[data-face-remove]'))b.onclick=()=>{groupRescue.removeManual(Number(b.dataset.faceRemove));renderFaceRescue();drawCanvas();};
+}
 function point(e){const r=$('#roi-canvas').getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))];}
 $('#roi-canvas').onpointerdown=e=>{if(!canvasEditable())return;stopCanvasDrag();dragStart=point(e);dragPointerId=e.pointerId;$('#roi-canvas').setPointerCapture(e.pointerId);};
 $('#roi-canvas').onpointermove=e=>{if(!dragStart||!canvasEditable()||(e.pointerId!==undefined&&e.pointerId!==dragPointerId))return;const p=point(e);roi=[Math.min(p[0],dragStart[0]),Math.min(p[1],dragStart[1]),Math.max(p[0],dragStart[0]),Math.max(p[1],dragStart[1])];drawCanvas();};
@@ -660,8 +730,16 @@ async function compose(preview){
 $('#compose-btn').onclick=guarded(()=>compose(false));
 $('#preview-btn').onclick=guarded(()=>compose(true));
 $('#feather-input').oninput=()=>{$('#feather-label').textContent=$('#feather-input').value+'%';updateComposeControls();};
-for(const id of ['align-check','export-format','small-people-check'])$('#'+id).onchange=updateComposeControls;
-for(const input of document.querySelectorAll('input[name="mode"]'))input.onchange=()=>{const portrait=$('input[name="mode"]:checked').value==='portrait';$('#protect-check').disabled=portrait;$('#fusion-field').classList.toggle('hidden',portrait);$('#fusion-hint').classList.toggle('hidden',portrait);updateComposeControls();};
+for(const id of ['align-check','match-exposure-check','export-format','small-people-check'])if($('#'+id))$('#'+id).onchange=updateComposeControls;
+for(const input of document.querySelectorAll('input[name="mode"]'))input.onchange=()=>{const portrait=$('input[name="mode"]:checked').value==='portrait';$('#protect-check').disabled=portrait;$('#fusion-field').classList.toggle('hidden',portrait);$('#fusion-hint').classList.toggle('hidden',portrait);if(typeof renderFaceRescue==='function')renderFaceRescue();updateComposeControls();if(typeof drawCanvas==='function')drawCanvas();};
+if($('#face-detect-btn'))$('#face-detect-btn').onclick=async()=>{
+ const groupRescue=globalThis.PhotoDockGroupRescue?.plan,ids=[...selected],button=$('#face-detect-btn');if(!groupRescue)return;
+ button.dataset.busy='1';button.disabled=true;button.textContent='正在检测…';
+ try{const result=await api('/api/faces',{ids});if(ids.length===selected.length&&ids.every((id,i)=>id===selected[i])){groupRescue.setAnalysis(ids,result);toast(groupRescue.summary()||'检测完成');}}
+ catch(e){toast(e.message,true);}
+ finally{delete button.dataset.busy;button.textContent='检测闭眼并推荐替换';renderFaceRescue();updateComposeControls();drawCanvas();}
+};
+if($('#face-add-roi'))$('#face-add-roi').onclick=()=>{const groupRescue=globalThis.PhotoDockGroupRescue?.plan;if(!groupRescue)return;const source=Number($('#face-add-source').value),warning=groupRescue.sourceWarning(roi,source),problem=groupRescue.addManual(selected,roi,source);if(problem){toast(problem,true);return;}if(warning)toast(warning,true);roi=null;renderFaceRescue();updateComposeControls();drawCanvas();};
 $('#fusion-mode').onchange=updateComposeControls;
 $('#protect-check').onchange=()=>switchRegionPurpose('protect');
 $('#clean-region-check').onchange=()=>switchRegionPurpose('clean');
@@ -692,11 +770,32 @@ if(typeof PhotoDockBrush==='function'&&document.querySelector?.('#brush-dialog')
 }else if(document.querySelector?.('#brush-open')){
  $('#brush-open').disabled=true;$('#brush-summary').textContent='画笔组件尚未加载，请重新启动新版后刷新。';
 }
-const draftCheckboxes={align:'align-check',protect:'protect-check',people:'people-check',small_people:'small-people-check',preserve_motion:'preserve-motion-check',clean_region:'clean-region-check',shadow:'shadow-check',detail:'detail-check'};
+const draftCheckboxes={align:'align-check',protect:'protect-check',people:'people-check',small_people:'small-people-check',preserve_motion:'preserve-motion-check',clean_region:'clean-region-check',shadow:'shadow-check',detail:'detail-check',match_exposure:'match-exposure-check'};
+// Added after draft version 1: older drafts lack the key and get the default.
+const draftLaterDefaults={match_exposure:true};
 function captureStudioDraft(){
  const options={mode:$('input[name="mode"]:checked').value,fusion:$('#fusion-mode').value,format:$('#export-format').value,feather:Number($('#feather-input').value)};
  for(const [key,id] of Object.entries(draftCheckboxes))options[key]=!!$('#'+id)?.checked;
- return {version:1,ids:[...selected],options,roi:roi?.slice()||null,brush:brushEditor?.snapshot()||{enabled:false,frames:[],tracking:null,reviewed:[]}};
+ return {version:1,ids:[...selected],options,roi:roi?.slice()||null,brush:brushEditor?.snapshot()||{enabled:false,frames:[],tracking:null,reviewed:[]},
+  rescue:globalThis.PhotoDockGroupRescue?.plan?.snapshot(selected)||null};
+}
+// Person choices are tied to face boxes; detect again (read-only, deterministic)
+// to show them, or keep each saved choice as a manual region if that fails.
+async function restoreFaceChoices(ids){
+ const plan=globalThis.PhotoDockGroupRescue.plan,current=()=>!!plan.pending&&plan.matches(ids)&&plan.matches(selected);
+ let message='';
+ try{
+  if(!state?.face_analysis)throw Error('');
+  const result=await api('/api/faces',{ids});
+  if(!current())return;
+  const r=plan.applyPending(ids,result);
+  message='已恢复草稿里的逐人替换'+(r.converted?'；'+r.converted+' 处人脸没有再识别到，改为同一位置的手动区域':'')+(r.unmatched?'；新识别到 '+r.unmatched+' 人，没有自动替换':'')+'。';
+ }catch(e){
+  if(!current())return;
+  const n=plan.pendingToManual();
+  message=(e.message?'重新检测人脸失败：'+e.message+'。':'这台电脑没有闭眼检测组件。')+(n?'已把 '+n+' 处逐人替换恢复为同一位置的手动区域。':'');
+ }finally{renderFaceRescue();updateComposeControls();drawCanvas();}
+ if(message)toast(message);
 }
 async function restoreStudioDraft(result){
  if(!state){await refresh();if(!state)throw Error('本地服务尚未连接');}
@@ -707,8 +806,10 @@ async function restoreStudioDraft(result){
  changeSelection(draft.ids);
  for(const input of document.querySelectorAll('input[name="mode"]'))input.checked=input.value===draft.options.mode;
  $('#fusion-mode').value=draft.options.fusion;$('#export-format').value=draft.options.format;$('#feather-input').value=draft.options.feather;$('#feather-label').textContent=draft.options.feather+'%';
- for(const [key,id] of Object.entries(draftCheckboxes))$('#'+id).checked=draft.options[key];
+ for(const [key,id] of Object.entries(draftCheckboxes))$('#'+id).checked=draft.options[key]??draftLaterDefaults[key];
  roi=draft.roi?.slice()||null;
+ const rescuePlan=globalThis.PhotoDockGroupRescue?.plan;
+ if(rescuePlan?.restoreSnapshot(draft.ids,draft.rescue||null))restoreFaceChoices(draft.ids);
  brushEditor?.restoreSnapshot(draft.brush,draft.ids,state.assets,result.tracking_record,result.tracking_seed);brushWasEnabled=!!draft.brush.enabled;
  lastPreviewRequest=null;
  const portrait=draft.options.mode==='portrait';$('#fusion-field').classList.toggle('hidden',portrait);$('#fusion-hint').classList.toggle('hidden',portrait);$('#fusion-mode').onchange();

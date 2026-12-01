@@ -392,7 +392,7 @@ def _next_step(row):
     status = row['status']
     if status == 'failed':
         if row['failure_origin'] == 'import':
-            return '在“自动导入”中继续或重试这项任务；源卡文件保持只读未改动'
+            return '在“拷卡导入”中继续或重试这项任务；源卡文件保持只读未改动'
         return '在“无线收件箱”点重试；完整上传文件仍保留在暂存区'
     if status == 'pending':
         return '仍在处理，完成后重新导出报告'

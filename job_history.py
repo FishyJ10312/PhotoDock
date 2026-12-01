@@ -23,6 +23,14 @@ def public_jobs(rows, controls=None):
             version in ('0.3.0', '0.3.1') or re.fullmatch(r'0\.4\.\d+', version) is not None)
         job['reference_fullres'] = options.get('comparison_reference') == 'png_output'
         job['format'] = Path(job.pop('output') or '').suffix.lstrip('.') or 'jpg'
+        failures = options.get('alignment_failures')
+        if job.get('status') == 'error' and isinstance(failures, list):
+            job['alignment_failures'] = [
+                {'index': f['index'], 'id': f['id'], 'name': f.get('name', ''), 'reason': f.get('reason', '')}
+                for f in failures[:30] if isinstance(f, dict) and isinstance(f.get('index'), int)
+                and isinstance(f.get('id'), str)]
+            job['alignment_can_exclude'] = options.get('alignment_can_exclude') is True
+            job['ids'] = [i for i in options.get('ids', []) if isinstance(i, str)][:30]
         control=(controls or {}).get(job['id'],{})
         job['phase']=control.get('phase',job['status'])
         job['can_cancel']=bool(control.get('can_cancel') and job['status'] in ('queued','running'))

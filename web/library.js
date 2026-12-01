@@ -6,7 +6,7 @@
  class LibraryBrowser{
   constructor(doc,api,render){
    this.doc=doc;this.api=api;this.render=render;this.$=s=>doc.querySelector(s);
-   this.rows=[];this.selected=new Map();this.display=null;this.loading=false;this.visible=false;this.epoch=0;this.kind='all';this.ratingFilter='all';this.latestTotal=null;
+   this.rows=[];this.selected=new Map();this.display=null;this.loading=false;this.visible=false;this.epoch=0;this.kind='all';this.ratingFilter='all';this.flagFilter='all';this.latestTotal=null;
    this.$('#library-filters').onsubmit=e=>{e.preventDefault();return this.load(this.draft());};
    this.$('#library-refresh').onclick=()=>this.load(this.display?.filters||this.draft());
    this.$('#library-reset').onclick=()=>{this.setDraft(emptyFilters());return this.load(emptyFilters());};
@@ -15,11 +15,14 @@
    this.$('#library-next').onclick=()=>this.navigate(1);
    this.$('#library-retry').onclick=()=>{if(this.retry)return this.load(...this.retry);};
    for(const button of doc.querySelectorAll('[data-library-rating]'))if(button.dataset.libraryRating!==undefined)button.onclick=()=>{this.ratingFilter=button.dataset.libraryRating;this.kindControls();return this.load(this.draft());};
+   for(const button of doc.querySelectorAll('[data-library-flag]'))button.onclick=()=>{this.flagFilter=button.dataset.libraryFlag;this.kindControls();return this.load(this.draft());};
+   if(this.$('#library-label'))this.$('#library-label').onchange=()=>this.load(this.draft());
    for(const button of doc.querySelectorAll('[data-library-kind]'))button.onclick=()=>{this.kind=button.dataset.libraryKind;this.kindControls();return this.load(this.draft());};
   }
-  draft(){return {name:this.$('#library-search').value.trim(),kind:this.kind,start:this.$('#library-start').value,end:this.$('#library-end').value,...(this.ratingFilter==='all'?{}:{rating_filter:this.ratingFilter})};}
-  setDraft(f){this.$('#library-search').value=f.name;this.$('#library-start').value=f.start;this.$('#library-end').value=f.end;this.kind=f.kind;this.ratingFilter=f.rating_filter||'all';this.kindControls();}
-  kindControls(){for(const b of this.doc.querySelectorAll('[data-library-kind]'))b.setAttribute('aria-pressed',String(b.dataset.libraryKind===this.kind));for(const b of this.doc.querySelectorAll('[data-library-rating]'))if(b.dataset.libraryRating!==undefined)b.setAttribute('aria-pressed',String(b.dataset.libraryRating===this.ratingFilter));}
+  draft(){return {name:this.$('#library-search').value.trim(),kind:this.kind,start:this.$('#library-start').value,end:this.$('#library-end').value,...(this.ratingFilter==='all'?{}:{rating_filter:this.ratingFilter}),...(this.flagFilter==='all'?{}:{flag_filter:this.flagFilter}),...(this.labelFilter()==='all'?{}:{label_filter:this.labelFilter()})};}
+  labelFilter(){return this.$('#library-label')?.value||'all';}
+  setDraft(f){this.$('#library-search').value=f.name;this.$('#library-start').value=f.start;this.$('#library-end').value=f.end;this.kind=f.kind;this.ratingFilter=f.rating_filter||'all';this.flagFilter=f.flag_filter||'all';if(this.$('#library-label'))this.$('#library-label').value=f.label_filter||'all';this.kindControls();}
+  kindControls(){for(const b of this.doc.querySelectorAll('[data-library-flag]'))b.setAttribute('aria-pressed',String(b.dataset.libraryFlag===this.flagFilter));for(const b of this.doc.querySelectorAll('[data-library-kind]'))b.setAttribute('aria-pressed',String(b.dataset.libraryKind===this.kind));for(const b of this.doc.querySelectorAll('[data-library-rating]'))if(b.dataset.libraryRating!==undefined)b.setAttribute('aria-pressed',String(b.dataset.libraryRating===this.ratingFilter));}
   setVisible(visible){this.visible=visible;if(visible&&!this.display&&!this.loading)return this.load(this.draft());}
   capture(ids,assets){
    const records=new Map(assets.map(a=>[a.id,a]));
@@ -36,7 +39,7 @@
    this.$('#library-retry').disabled=this.loading;
    this.$('#library-grid').setAttribute('aria-busy',String(this.loading));
    this.$('#library-page').textContent=d?'第 '+(d.index+1)+' / '+Math.max(1,Math.ceil(d.total/60))+' 页 · '+d.total+' 个文件 · 每页 60 个':'尚未载入';
-   if(d){const f=d.filters,k={all:'全部类型',image:'照片',raw:'RAW',video:'视频'}[f.kind];this.$('#library-applied').textContent=[k,f.name?'文件名含「'+f.name+'」':'全部文件名',f.start||f.end?(f.start||'最早')+' 至 '+(f.end||'最新'):'全部拍摄日期',f.rating_filter?(f.rating_filter==='unrated'?'未评级':f.rating_filter+'星及以上'):'全部星级'].join(' · ');}
+   if(d){const f=d.filters,k={all:'全部类型',image:'照片',raw:'RAW',video:'视频'}[f.kind];this.$('#library-applied').textContent=[k,f.name?'文件名含「'+f.name+'」':'全部文件名',f.start||f.end?(f.start||'最早')+' 至 '+(f.end||'最新'):'全部拍摄日期',f.rating_filter?(f.rating_filter==='unrated'?'未评级':f.rating_filter+'星及以上'):'全部星级',...(f.flag_filter?[{pick:'已选中',reject:'已拒绝',unflagged:'无旗标'}[f.flag_filter]]:[]),...(f.label_filter?[f.label_filter==='none'?'无色标':{red:'红',yellow:'黄',green:'绿',blue:'蓝',purple:'紫'}[f.label_filter]+'色标']:[])].join(' · ');}
    this.updateNotice();this.render();
   }
   navigate(delta){

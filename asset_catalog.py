@@ -1,10 +1,12 @@
 """Read-only, bounded whole-library browsing; no media or NAS filesystem reads."""
 import datetime
+import json
 import re
 import subprocess
 import sys
 import threading
 from review_workspace import NOTE_FIELDS, RATING_SQL
+import asset_flags
 
 PAGE_SIZE = 60
 FIELDS = 'id,name,bytes,created,captured,kind,preview,backup'
@@ -22,8 +24,13 @@ def asset_details(lib, request):
     """Archived metadata only: opening details never probes a sleeping NAS."""
     row = asset_record(lib, request)
     from xmp_backup import status
-    return dict(asset={key: row[key] for key in
+    try:
+        camera = json.loads(row.get('camera') or '{}')
+    except (TypeError, ValueError):
+        camera = {}
+    return dict(asset=dict({key: row[key] for key in
                       ('id','name','path','bytes','kind','captured','created','sha','preview','backup')},
+                           camera=camera if isinstance(camera, dict) else {}),
                 xmp_backup=status(lib,row),
                 can_reveal=sys.platform == 'darwin', metadata_basis='archive_record')
 
@@ -55,7 +62,7 @@ def cursor(value, *, zero=False):
 
 
 def asset_page(lib, request):
-    if not isinstance(request, dict) or set(request) - {'name', 'kind', 'start', 'end', 'upper', 'before', 'rating_filter', 'notes_revision'}:
+    if not isinstance(request, dict) or set(request) - {'name', 'kind', 'start', 'end', 'upper', 'before', 'rating_filter', 'flag_filter', 'label_filter', 'notes_revision'}:
         raise ValueError('照片筛选参数无效')
     name, kind = request.get('name', ''), request.get('kind', 'all')
     if not isinstance(name, str) or len(name) > 120 or any(ord(c) < 32 for c in name):
@@ -83,21 +90,28 @@ def asset_page(lib, request):
         raise ValueError('翻页需要原列表范围，请刷新列表')
     rating_filter=request.get('rating_filter','all')
     if rating_filter not in ('all','unrated','1','2','3','4','5'): raise ValueError('星级筛选无效')
+    flag_filter=request.get('flag_filter','all'); label_filter=request.get('label_filter','all')
+    flag_clauses, flag_args = asset_flags.clauses(flag_filter, label_filter)
     filters = dict(name=name, kind=kind, start=start, end=end)
     if 'rating_filter' in request: filters['rating_filter']=rating_filter
+    if 'flag_filter' in request: filters['flag_filter']=flag_filter
+    if 'label_filter' in request: filters['label_filter']=label_filter
+    marked = rating_filter!='all' or flag_filter!='all' or label_filter!='all'
     reset=False
     # The lock keeps max/count/rows coherent with archive commits. New files
     # after the first page stay out until explicit refresh, preventing skips.
     with lib.lock:
         if upper is None:
             upper = lib.db.execute('SELECT coalesce(max(rowid),0) FROM assets').fetchone()[0]
-        revision=str(lib.db.execute('SELECT coalesce(sum(revision),0) FROM asset_notes').fetchone()[0])
+        revision=str(lib.db.execute('SELECT coalesce(sum(revision),0) FROM asset_notes').fetchone()[0]
+                     + lib.db.execute('SELECT coalesce(sum(revision),0) FROM asset_flags').fetchone()[0])
         if 'notes_revision' in request: cursor(request['notes_revision'],zero=True)
-        if rating_filter!='all' and before is not None and request.get('notes_revision')!=revision:
+        if marked and before is not None and request.get('notes_revision')!=revision:
             before=None;reset=True
         clauses, args = ['rowid <= ?'], [upper]
         if rating_filter=='unrated': clauses.append(RATING_SQL+' = 0')
         elif rating_filter!='all': clauses.append(RATING_SQL+' >= ?');args.append(int(rating_filter))
+        clauses += flag_clauses; args += flag_args
         if name:
             escaped = name.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
             clauses.append("name LIKE ? ESCAPE '\\'")
@@ -116,7 +130,7 @@ def asset_page(lib, request):
         if before is not None:
             where += ' AND rowid < ?'; args.append(before)
         rows = [dict(r) for r in lib.db.execute(
-            'SELECT rowid AS page_cursor,'+FIELDS+NOTE_FIELDS+' FROM assets WHERE '+where+
+            'SELECT rowid AS page_cursor,'+FIELDS+NOTE_FIELDS+asset_flags.FLAG_FIELDS+' FROM assets WHERE '+where+
             ' ORDER BY rowid DESC LIMIT ?', args+[PAGE_SIZE+1]).fetchall()]
     next_cursor = str(rows[PAGE_SIZE-1]['page_cursor']) if len(rows) > PAGE_SIZE else None
     assets = rows[:PAGE_SIZE]

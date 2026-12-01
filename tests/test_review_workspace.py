@@ -84,6 +84,38 @@ class WorkspaceTests(unittest.TestCase):
         for v in variants:
             with self.subTest(v=v),self.assertRaises(ValueError):save_draft(self.lib,dict(revision=1,draft=v))
         self.assertEqual(get_draft(self.lib)['draft'],value)
+    def test_full_size_16bit_tiff_choice_is_kept_in_drafts(self):
+        value=draft(self.ids[:3]);value['options'].update(fusion='smooth',format='tiff16')
+        self.assertTrue(save_draft(self.lib,dict(revision=0,draft=value))['saved'])
+        self.assertEqual(get_draft(self.lib)['draft']['options']['format'],'tiff16')
+        v=copy.deepcopy(value);v['options']['format']='tiff8'
+        with self.assertRaises(ValueError):save_draft(self.lib,dict(revision=1,draft=v))
+    def test_drafts_captured_by_the_studio_pass_server_validation(self):
+        result=subprocess.run(['node',str(Path(__file__).with_name('studio_draft_options.cjs'))],capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        captured=json.loads(result.stdout)
+        self.assertEqual([d['options']['match_exposure'] for d in captured],[True,False,True])
+        self.assertEqual([d['rescue'] is None for d in captured],[True,True,False])
+        for i,value in enumerate(captured):
+            with self.subTest(i=i):self.assertEqual(validate_draft(value),value)
+        value=dict(captured[1],ids=self.ids[:3]);self.assertTrue(save_draft(self.lib,dict(revision=0,draft=value))['saved']);self.assertEqual(get_draft(self.lib)['draft'],value)
+        value=dict(captured[2],ids=self.ids[:3]);self.assertTrue(save_draft(self.lib,dict(revision=1,draft=value))['saved']);self.assertEqual(get_draft(self.lib)['draft']['rescue'],captured[2]['rescue'])
+    def test_group_rescue_plan_in_drafts_is_optional_and_checked(self):
+        value=draft(self.ids[:3]);self.assertEqual(validate_draft(value),value)
+        good=dict(people=[dict(box=[.1,.2,.1,.1],frame=1),dict(box=[.5,.2,.1,.1],frame=None)],manual=[dict(roi=[.4,.6,.6,.9],source=2)])
+        self.assertEqual(validate_draft(dict(value,rescue=good))['rescue'],good);self.assertIsNone(validate_draft(dict(value,rescue=None))['rescue'])
+        for bad in (dict(people=[dict(box=[.1,.2,.1,.1],frame=0)],manual=[]),dict(people=[dict(box=[.1,.2,.1,.1],frame=True)],manual=[]),
+                    dict(people=[],manual=[dict(roi=[.4,.6,.3,.9],source=1)]),dict(people=[],manual=[dict(roi=[.4,.6,.6,.9],source=3)]),
+                    dict(people=[],manual=[dict(roi=[.1,.1,.2,.2],source=1)]*21),dict(people=[],manual=[],extra=[]),[]):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):validate_draft(dict(value,rescue=bad))
+        with self.assertRaises(ValueError):validate_draft(dict(draft(self.ids[:11]),rescue=dict(people=[],manual=[])))
+    def test_exposure_matching_is_optional_for_older_drafts_but_must_be_boolean(self):
+        value=draft(self.ids[:2]);self.assertNotIn('match_exposure',value['options']);self.assertEqual(validate_draft(value),value)
+        for bad in (1,None,'false'):
+            v=copy.deepcopy(value);v['options']['match_exposure']=bad
+            with self.subTest(bad=bad),self.assertRaises(ValueError):validate_draft(v)
+        v=copy.deepcopy(value);v['options']['unknown_option']=True
+        with self.assertRaises(ValueError):validate_draft(v)
     def test_unconfirmed_erase_only_and_empty_drafts_are_restorable(self):
         value=draft(self.ids[:1]);value['brush']['frames'][0]['strokes'][0]['mode']='erase'
         self.assertEqual(validate_draft(value),value);empty=draft([]);self.assertEqual(validate_draft(empty),empty)

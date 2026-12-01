@@ -20,7 +20,7 @@ function harness(){
  }
  const node=s=>nodes[s]??=(new Element(s.startsWith('#')?s.slice(1):s));doc.body=new Element('body');
  const radios=[node('long'),node('portrait')];doc.querySelectorAll=s=>s==='.photo'?[...node('#recent-grid').querySelectorAll('.photo'),...node('#library-grid').querySelectorAll('.photo')]:s==='input[name="mode"]'?radios:[];
- const version=source.match(/state\.version!=='([^']+)'/)[1],A={id:'A',name:'same.JPG',kind:'image',bytes:1024,preview:true,backup:'done'},B={...A,id:'B'},C={...A,id:'C',name:'<img onerror="bad">.JPG'};
+ const version='0.4.62',A={id:'A',name:'same.JPG',kind:'image',bytes:1024,preview:true,backup:'done'},B={...A,id:'B'},C={...A,id:'C',name:'<img onerror="bad">.JPG'};
  const reply={version,imaging:true,jobs:[],assets:[A,B,C],config:{nas:'',library:'/unchanged'},running:false,clients:0,pending_count:0,counts:{total:3,bytes:3072},events:[]};
  node('#fusion-mode').value='smooth';node('#export-format').value='png';node('#feather-input').value='8';node('#align-check').checked=true;
  const context={document:doc,$:s=>s==='input[name="mode"]:checked'?{value:mode}:node(s),Image:class{constructor(){this.width=640;this.height=480;images.push(this);}},api:async(endpoint,params)=>{posts.push({endpoint,params});return send();},toast(){},showView(name){context.fixture.view(name);},syncConnection(){},renderJobs(){},fetch:async()=>{if(fetchFailure)throw Error('offline');if(fetchGate)await fetchGate();return {ok:true,json:async()=>reply};}};

@@ -167,6 +167,16 @@ class Receiver:
                     if shutil.disk_usage(lib.root).free < 256 * 1024 * 1024:
                         self.respond('452 Insufficient storage space.')
                         return
+                    try:
+                        library_free = shutil.disk_usage(lib.config['library']).free
+                    except OSError:
+                        library_free = None  # Offline destinations wait in the inbox as before.
+                    if library_free is not None and library_free < 256 * 1024 * 1024:
+                        if not getattr(self, 'space_warned', False):
+                            self.space_warned = True
+                            lib.event('原片位置剩余空间不足 256 MB，已暂停接收新文件；释放空间后相机重试即可继续', 'error')
+                        self.respond('452 Insufficient storage space in the photo library.')
+                        return
                     # A failed complete upload must never share its physical
                     # path with the next STOR of the same camera filename.
                     transfer_dir = self.session_dir / ('transfer-' + uuid.uuid4().hex)

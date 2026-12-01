@@ -1,7 +1,7 @@
 /* Independent contracts executing real studio mutation, canvas and submit code. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
-const version=source.match(/state\.version!=='([^']+)'/)[1];
+const version='0.4.62';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const ids=Array.from({length:5},(_,i)=>String.fromCharCode(97+i).repeat(32));
@@ -132,7 +132,7 @@ async function run(name){
   assert.equal(h.calls[0].route,'/api/compose');assert.equal(h.calls.length,1);
   const params=plain(h.calls[0].params);
   assert.deepEqual(Object.keys(params).sort(),['mode','preserve_motion','small_people','remove_people','clean_roi','shadow_cleanup','detail_roi',
-   'fusion','ids','roi','protect_roi','align','preview','format','feather'].sort());
+   'fusion','ids','roi','protect_roi','align','match_exposure','preview','format','feather'].sort());
   assert.deepEqual(params.ids,[ids[1],ids[0]]);assert.deepEqual(params.roi,region);
   assert.equal(params.preview,false);assert.equal(params.format,'png');assert.equal(params.feather,.08);
   const serialized=JSON.stringify(params)+node('#selected-strip').innerHTML;
