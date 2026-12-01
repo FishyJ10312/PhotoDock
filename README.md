@@ -113,6 +113,8 @@ a build that can be shared.
 - `packaging/`: macOS build, dependency pins and third-party notices
 - `tests/`: unit and contract tests with generated fixtures
 - `qa/`: acceptance records and research notes
+- `research/`: research tools kept out of the runtime
+- `docs/handoff/`: frozen baseline hashes and source-export records
 
 Engineering history and agent handoff notes are in
 [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) and [CHANGELOG.md](CHANGELOG.md). Most of
