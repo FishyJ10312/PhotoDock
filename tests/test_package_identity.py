@@ -84,6 +84,27 @@ class PackageIdentityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):builder.validate_video_backend(info, 'no-ffmpeg', available)
     def test_legacy_profile_remains_available_without_claiming_no_ffmpeg(self):
         builder.validate_video_backend('FFMPEG: YES', 'legacy')
+    def test_app_bundles_the_closed_eye_helper_where_the_backend_looks_for_it(self):
+        import hashlib
+        import vision_faces
+        calls=[]
+        def fake_run(*args):
+            args=[str(a) for a in args];calls.append(args)
+            if '-o' in args:Path(args[args.index('-o')+1]).write_bytes(('generated native payload '+args[-3]).encode())
+        with patch.object(builder,'run',fake_run):
+            helpers=builder.build_native_helpers(self.app/'Contents',Path(self.temp.name)/'module-cache')
+        with patch.object(vision_faces,'__file__',str(self.resources/'backend/vision_faces.py')):
+            expected=vision_faces.helper_path().resolve()
+        self.assertTrue(expected.is_file(),'closed-eye detection would be hidden in the packaged app')
+        compiled=[c for c in calls if c[:2]==['xcrun','swiftc'] and Path(c[-1]).resolve()==expected]
+        self.assertEqual(len(compiled),1)
+        self.assertIn(str(ROOT/'native/VisionFaces.swift'),compiled[0])
+        self.assertEqual(compiled[0][compiled[0].index('-target')+1],'arm64-apple-macos14.0')
+        self.assertTrue(any(c[0]=='/usr/bin/codesign' and '--sign' in c and Path(c[-1]).resolve()==expected for c in calls))
+        digest=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
+        self.assertEqual(helpers['vision_faces'],dict(source_sha256=digest(ROOT/'native/VisionFaces.swift'),executable_sha256=digest(expected)))
+        picker=self.app/'Contents/Helpers/PhotoDockFolderPicker.app/Contents/MacOS/PhotoDockFolderPicker'
+        self.assertEqual(helpers['folder_picker'],dict(source_sha256=digest(ROOT/'native/FolderPicker.swift'),executable_sha256=digest(picker)))
     def test_unknown_dependency_profile_rejected(self):
         with self.assertRaises(ValueError):builder.validate_video_backend('FFMPEG: NO', '../legacy')
 

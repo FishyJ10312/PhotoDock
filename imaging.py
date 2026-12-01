@@ -153,9 +153,12 @@ class AlignmentFramesFailed(ValueError):
         self.can_exclude = params.get('mode') == 'long' and remaining >= minimum
         names = '、'.join('第 %d 张（%s）' % (f['index'] + 1, f['name'] or f['id']) for f in failures[:5])
         more = ' 等 %d 张' % len(failures) if len(failures) > 5 else ''
-        tail = ('可在处理记录中逐张 100% 查看，确认后从选片中排除再重新计算；草稿和其他设置保留。'
-                if self.can_exclude else
-                '排除后剩余照片不足 %d 张，请补拍或更换来源后重试。' % minimum)
+        if self.can_exclude:
+            tail = '可在处理记录中逐张 100% 查看，确认后从选片中排除再重新计算；草稿和其他设置保留。'
+        elif params.get('mode') == 'portrait':
+            tail = '背景是纯色或纹理很少时，可关闭“对齐轻微相机抖动”后重试；也可以先检测闭眼，用多张替换（会逐张脸单独对齐）。'
+        else:
+            tail = '排除后剩余照片不足 %d 张，请补拍或更换来源后重试。' % minimum
         # Most sources failing usually means a fixed camera whose matches land on
         # moving content (stars, water), not shaken frames worth excluding.
         if params.get('mode') == 'long' and len(failures) * 2 >= total - 1:
@@ -258,8 +261,11 @@ class Composer:
             raise ValueError('此合成模式尚未开放')
         if not isinstance(ids, list) or not 2 <= len(ids) <= 30 or not all(isinstance(i, str) for i in ids) or len(set(ids)) != len(ids):
             raise ValueError('选择 2–30 张不重复的照片')
-        if mode == 'portrait' and len(ids) != 2:
+        multi = mode == 'portrait' and params.get('replacements') is not None
+        if mode == 'portrait' and not multi and len(ids) != 2:
             raise ValueError('区域救片请选择两张照片：先选主图，再选来源图')
+        if multi and len(ids) > 10:
+            raise ValueError('合照救片一次最多使用 10 张连拍')
         align, preview = params.get('align', True), params.get('preview', False)
         if type(align) is not bool or type(preview) is not bool:
             raise ValueError('对齐和预览开关须为布尔值')
@@ -356,7 +362,11 @@ class Composer:
                     for aid in (ids if tracking_record else [frame['id'] for frame in brush['frames']])):
                 raise ValueError('画笔选区已全部擦除，请重新涂选并确认')
         roi = None
-        if mode == 'portrait':
+        replacements = None
+        if multi:
+            from group_rescue import validate as validate_replacements
+            replacements = validate_replacements(params['replacements'], len(ids), validate_roi)
+        elif mode == 'portrait':
             roi = validate_roi(params.get('roi'))
         protect_roi = validate_roi(params['protect_roi']) if mode == 'long' and params.get('protect_roi') is not None else None
         detail_roi = validate_roi(params['detail_roi']) if params.get('detail_roi') is not None else None
@@ -369,7 +379,7 @@ class Composer:
                 raise ValueError('静态细节区过大，请只框选一处车架、墙面或建筑（不超过画面四分之一）')
         params = {'ids':list(ids),'mode':mode,'align':align,'preview':preview,
                   'format':'jpg' if preview or output_format == 'jpeg' else output_format,
-                  'feather':feather,'roi':roi,'protect_roi':protect_roi,'match_exposure':match_exposure,'inputs':assets,'fusion':fusion,'shadow_cleanup':shadow_cleanup,'remove_people':remove_people,'small_people':small_people,'preserve_motion':preserve_motion,'clean_roi':clean_roi,'detail_roi':detail_roi,
+                  'feather':feather,'roi':roi,'replacements':replacements,'protect_roi':protect_roi,'match_exposure':match_exposure,'inputs':assets,'fusion':fusion,'shadow_cleanup':shadow_cleanup,'remove_people':remove_people,'small_people':small_people,'preserve_motion':preserve_motion,'clean_roi':clean_roi,'detail_roi':detail_roi,
                   'comparison_reference':'png_output','input_resampling':'linear_area_v1','version':APP_VERSION}
         if brush is not None:
             params['remove_brush'] = brush
@@ -510,13 +520,20 @@ class Composer:
                     perspective_options['camera_perspective'] = CameraPerspective(reference_cache,
                         verify_every_frame=bool(masker or brush))
             candidate = None
+            rescue_sources = {}
             alignment_failures = []
             exposure_reference = None
             exposure_excluded = []
             if params.get('match_exposure'):
                 from exposure_match import sample as exposure_sample
                 exposure_reference = exposure_sample(acc)
+            rescue_unaligned = set()
             for index, aid in enumerate(ids[1:], 1):
+                if params.get('replacements') and not any(r['source'] == index for r in params['replacements']):
+                    # Group rescue reads only the frames it takes faces from.
+                    reports.append({'method': 'not used as a replacement source'})
+                    matrices.append(None)
+                    continue
                 im = load(index)
                 im_linear = None
                 if high_depth:
@@ -536,6 +553,20 @@ class Composer:
                             linear_source=im_linear,**perspective_options)
                         im_linear = None
                     except ValueError as error:
+                        if params.get('replacements'):
+                            # Plain backdrops give whole-frame alignment nothing
+                            # to hold on to; each face is still placed by its own
+                            # local shift and the result is marked for review.
+                            report = {'method': 'whole-frame alignment failed; local face alignment only',
+                                      'reason': str(error)}
+                            valid, mat = np.ones((h, w), bool), None
+                            rescue_unaligned.add(index)
+                            reports.append(report)
+                            matrices.append(mat)
+                            rescue_sources[index] = (linear(im), valid)
+                            del source_rgb, im_linear
+                            self.control.checkpoint(jid)
+                            continue
                         # Keep checking the remaining frames so the user sees
                         # every unalignable source at once; nothing is fused.
                         alignment_failures.append({'index':index,'id':aid,
@@ -590,8 +621,12 @@ class Composer:
                 reports.append(report)
                 matrices.append(mat)
                 if params['mode'] == 'portrait':
-                    candidate = im
-                    candidate_valid = valid
+                    if params.get('replacements'):
+                        if any(r['source'] == index for r in params['replacements']):
+                            rescue_sources[index] = (linear(im), valid)
+                    else:
+                        candidate = im
+                        candidate_valid = valid
                 else:
                     if motion_merge:
                         motion_merge.add(index, im, valid)
@@ -739,6 +774,22 @@ class Composer:
                 if high_depth:
                     from hidepth import encode16
                     result_high = encode16(blended)
+            elif params.get('replacements'):
+                from group_rescue import replace_regions
+                rescued, replacement_reports = replace_regions(linear(ref), rescue_sources, params['replacements'],
+                                                               params['feather'], region_mask, encode,
+                                                               unaligned=rescue_unaligned)
+                rescue_sources.clear()
+                fusion_report = {'method': 'per-region real-pixel replacement with local alignment and ring colour match',
+                                 'replacements': replacement_reports,
+                                 # Every region to look at in 100% and why (seam,
+                                 # low local-shift confidence, alignment fallback).
+                                 'needs_review': [{'region': i, **({'person': r['person']} if 'person' in r else {}),
+                                                   'reasons': r['review']}
+                                                  for i, r in enumerate(replacement_reports) if r['review']],
+                                 'global_alignment_failed_sources': sorted(rescue_unaligned)}
+                result = encode(rescued)
+                del rescued
             else:
                 x1, y1, x2, y2 = params['roi']
                 x1, x2 = int(x1 * w), int(x2 * w)

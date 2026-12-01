@@ -94,10 +94,21 @@ class WorkspaceTests(unittest.TestCase):
         result=subprocess.run(['node',str(Path(__file__).with_name('studio_draft_options.cjs'))],capture_output=True,text=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         captured=json.loads(result.stdout)
-        self.assertEqual([d['options']['match_exposure'] for d in captured],[True,False])
+        self.assertEqual([d['options']['match_exposure'] for d in captured],[True,False,True])
+        self.assertEqual([d['rescue'] is None for d in captured],[True,True,False])
         for i,value in enumerate(captured):
             with self.subTest(i=i):self.assertEqual(validate_draft(value),value)
         value=dict(captured[1],ids=self.ids[:3]);self.assertTrue(save_draft(self.lib,dict(revision=0,draft=value))['saved']);self.assertEqual(get_draft(self.lib)['draft'],value)
+        value=dict(captured[2],ids=self.ids[:3]);self.assertTrue(save_draft(self.lib,dict(revision=1,draft=value))['saved']);self.assertEqual(get_draft(self.lib)['draft']['rescue'],captured[2]['rescue'])
+    def test_group_rescue_plan_in_drafts_is_optional_and_checked(self):
+        value=draft(self.ids[:3]);self.assertEqual(validate_draft(value),value)
+        good=dict(people=[dict(box=[.1,.2,.1,.1],frame=1),dict(box=[.5,.2,.1,.1],frame=None)],manual=[dict(roi=[.4,.6,.6,.9],source=2)])
+        self.assertEqual(validate_draft(dict(value,rescue=good))['rescue'],good);self.assertIsNone(validate_draft(dict(value,rescue=None))['rescue'])
+        for bad in (dict(people=[dict(box=[.1,.2,.1,.1],frame=0)],manual=[]),dict(people=[dict(box=[.1,.2,.1,.1],frame=True)],manual=[]),
+                    dict(people=[],manual=[dict(roi=[.4,.6,.3,.9],source=1)]),dict(people=[],manual=[dict(roi=[.4,.6,.6,.9],source=3)]),
+                    dict(people=[],manual=[dict(roi=[.1,.1,.2,.2],source=1)]*21),dict(people=[],manual=[],extra=[]),[]):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):validate_draft(dict(value,rescue=bad))
+        with self.assertRaises(ValueError):validate_draft(dict(draft(self.ids[:11]),rescue=dict(people=[],manual=[])))
     def test_exposure_matching_is_optional_for_older_drafts_but_must_be_boolean(self):
         value=draft(self.ids[:2]);self.assertNotIn('match_exposure',value['options']);self.assertEqual(validate_draft(value),value)
         for bad in (1,None,'false'):

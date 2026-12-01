@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
 function harness(){
  const nodes={},images=[],calls=[];let currentMode='long',reply,fetchError=false,send=async()=>({id:'job'});
- function node(s){return nodes[s]??=(function(){const classes=new Set();return {textContent:'',innerHTML:'',value:'',disabled:false,checked:false,classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),toggle:(x,on)=>on?classes.add(x):classes.delete(x)},setAttribute(){},getContext:()=>({drawImage(){},fillRect(){},strokeRect(){}}),focus(){},getBoundingClientRect:()=>({left:0,top:0,width:640,height:480}),setPointerCapture(){}};})();}
+ function node(s){return nodes[s]??=(function(){const classes=new Set();return {textContent:'',innerHTML:'',value:'',disabled:false,checked:false,classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),toggle:(x,on)=>on?classes.add(x):classes.delete(x)},setAttribute(){},getContext:()=>({drawImage(){},fillRect(){},strokeRect(){}}),focus(){},querySelectorAll:()=>[],getBoundingClientRect:()=>({left:0,top:0,width:640,height:480}),setPointerCapture(){}};})();}
  const modeInputs=[node('long'),node('portrait')];
  const defaults=()=>({version:'0.4.62',imaging:true,jobs:[],assets:Array.from({length:35},(_,i)=>({id:String(i),name:`photo-${i}.JPG`,preview:true})),running:true,clients:0,pending_count:0,counts:{total:35,bytes:0},config:{nas:'',library:'/test'},events:[]});
  reply=defaults();node('#fusion-mode').value='smooth';node('#export-format').value='png';node('#feather-input').value='8';
@@ -17,7 +17,7 @@ function harness(){
   region(r){roi=r;drawCanvas();},render:renderCanvas,problem:composeProblem,update:updateComposeControls,compose,refresh,
   selected(){return [...selected];}};`,context);
  context.fixture.init(reply);context.fixture.update();
- return {nodes,images,calls,api:context.fixture,node,mode(value){currentMode=value;modeInputs[value==='long'?0:1].onchange();},setReply(value){reply=value;},reply,offline(value){fetchError=value;},sendWith(fn){send=fn;}};
+ return {nodes,images,calls,api:context.fixture,context,node,mode(value){currentMode=value;modeInputs[value==='long'?0:1].onchange();},setReply(value){reply=value;},reply,offline(value){fetchError=value;},sendWith(fn){send=fn;}};
 }
 async function run(name){
  const h=harness(),{api,nodes}=h;
@@ -78,6 +78,15 @@ async function run(name){
   await assert.rejects(api.compose(true),/正在提交/);assert.equal(h.calls.length,1);
   finish();await first;ready();
   h.sendWith(async()=>{throw Error('request failed');});await assert.rejects(api.compose(false),/request failed/);ready();
+ }else if(name==='group_rescue'){
+  const {GroupRescuePlan}=require('../web/group_rescue.js'),plan=new GroupRescuePlan();h.context.PhotoDockGroupRescue={plan};
+  h.mode('portrait');api.select(['0','1','2']);blocked(/恰好 2.*检测闭眼/);
+  plan.setAnalysis(['0','1','2'],{people:[{person:0,box:[.1,.1,.1,.1],main_eyes_closed:true,frames:[0,2],recommended_frame:2,status:'replace'}]});
+  api.update();ready();await api.compose(false);
+  const params=h.calls[0][1];assert.equal(params.roi,null);assert.equal(params.replacements.length,1);assert.equal(params.replacements[0].source,2);
+  // A different order invalidates the plan: indices would point at other photos.
+  api.select(['0','2','1']);blocked(/恰好 2/);
+  api.select(Array.from({length:11},(_,i)=>String(i)));plan.addManual(api.selected(),[.1,.1,.3,.3],1);api.update();blocked(/2–10/);
  }else throw Error('Unknown contract');
  console.log('Readiness contract passed: '+name);
 }

@@ -18,6 +18,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = runpy.run_path(str(ROOT/'version.py'))['APP_VERSION']
+VISION_FACES_HELPER = 'PhotoDockVisionFaces'  # name vision_faces.HELPER_NAME expects in Contents/Helpers
 
 
 def build_number(value):
@@ -152,6 +153,27 @@ def validate_video_backend(info, profile, ffmpeg_available=None):
         raise ValueError('No-FFmpeg profile requires an unavailable actual FFmpeg backend')
 
 
+def build_native_helpers(contents, module_cache):
+    """Compile PhotoDock's own helpers into Contents/Helpers and ad-hoc sign each one."""
+    common = ('-O', '-target', 'arm64-apple-macos14.0', '-module-cache-path', module_cache,
+              '-file-prefix-map', str(ROOT)+'=PhotoDockSource')
+    picker_source = ROOT/'native/FolderPicker.swift'
+    picker = contents/'Helpers/PhotoDockFolderPicker.app'
+    picker_executable = picker/'Contents/MacOS/PhotoDockFolderPicker'
+    picker_executable.parent.mkdir(parents=True)
+    shutil.copy2(ROOT/'native/FolderPicker-Info.plist', picker/'Contents/Info.plist')  # what build-folder-picker.sh copies
+    run('xcrun', 'swiftc', *common, picker_source, '-o', picker_executable)
+    run('/usr/bin/codesign', '--sign', '-', '--timestamp=none', picker)
+    # Closed-eye detection (system Vision only, no model files). vision_faces.helper_path()
+    # looks for it here; without it the app silently hides the feature.
+    faces_source = ROOT/'native/VisionFaces.swift'
+    faces = contents/'Helpers'/VISION_FACES_HELPER
+    run('xcrun', 'swiftc', *common, faces_source, '-o', faces)
+    run('/usr/bin/codesign', '--sign', '-', '--timestamp=none', faces)
+    return dict(folder_picker=dict(source_sha256=sha(picker_source), executable_sha256=sha(picker_executable)),
+                vision_faces=dict(source_sha256=sha(faces_source), executable_sha256=sha(faces)))
+
+
 def build(args):
     identity = bundle_identity(VERSION, args.build_number, args.private_sdk)
     runtime = args.runtime.resolve()
@@ -281,15 +303,7 @@ def build(args):
         '-module-cache-path', module_cache, '-file-prefix-map', str(ROOT)+'=PhotoDockSource',
         '-framework', 'AppKit', '-framework', 'ServiceManagement', '-framework', 'CryptoKit',
         ROOT/'desktop/PhotoDockApp.swift', '-o', contents/'MacOS/PhotoDock')
-    picker_source = ROOT/'native/FolderPicker.swift'
-    picker = contents/'Helpers/PhotoDockFolderPicker.app'
-    picker_executable = picker/'Contents/MacOS/PhotoDockFolderPicker'
-    picker_executable.parent.mkdir(parents=True)
-    shutil.copy2(ROOT/'native/PhotoDockFolderPicker.app/Contents/Info.plist', picker/'Contents/Info.plist')
-    run('xcrun', 'swiftc', '-O', '-target', 'arm64-apple-macos14.0',
-        '-module-cache-path', module_cache, '-file-prefix-map', str(ROOT)+'=PhotoDockSource',
-        picker_source, '-o', picker_executable)
-    run('/usr/bin/codesign', '--sign', '-', '--timestamp=none', picker)
+    helpers = build_native_helpers(contents, module_cache)
     notices = resources/'Notices'
     notices.mkdir()
     vendor = copy_vendor_notices(runtime, vendor_root, notices/'vendor')
@@ -345,8 +359,7 @@ def build(args):
                     distribution_notices_sha256=sha(notices/'distribution/manifest.json'),
                     distribution_release_blockers=distribution['release_blockers'],
                     person_models_bundled=not without_person_models,
-                    folder_picker=dict(source_sha256=sha(picker_source),
-                                       executable_sha256=sha(picker_executable)),
+                    **helpers,
                     ffmpeg_backend_available=opencv['ffmpeg_available'],
                     opencv_build_information_sha256=sha(notices/'opencv-build-information.txt'),
                     runtime_relocation_transforms=transforms, public_release_admitted=False,
