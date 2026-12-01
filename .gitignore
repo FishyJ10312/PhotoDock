@@ -1,5 +1,5 @@
 # Local runtime and private data
-.venv/
+.venv
 venv/
 data/
 **/__pycache__/

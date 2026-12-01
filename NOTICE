@@ -1,0 +1,9 @@
+PhotoDock
+Copyright 2026 FishyJ10312 and PhotoDock contributors
+
+This product includes software developed by the PhotoDock contributors,
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components keep their own licenses. See THIRD_PARTY_NOTICES.md
+and the notice files under web/vendor/, models/, packaging/vendor-notices/
+and packaging/distribution-notices/.
