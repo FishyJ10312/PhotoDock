@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict');
+const {changes,StorageSettings}=require('../web/settings.js');
+const c={library:'/photos',nas:'/nas',ftp_port:2121,archive_layout:'date_media'};
+assert.deepEqual(changes(c,{...c}),{});
+assert.deepEqual(changes(c,{...c,archive_layout:'date'}),{archive_layout:'date'});
+assert.deepEqual(changes(c,{...c},['nas']),{nas:'/nas'});
+assert.deepEqual(changes({...c,archive_layout:undefined},{...c,archive_layout:'date'}),{});
+assert.deepEqual(changes(c,{...c,ftp_port:9999}),{},'Storage save must never include network settings');
+const pending=[],nodes={};
+const ui=Object.create(StorageSettings.prototype);
+Object.assign(ui,{epoch:0,target:'library',dialog:{open:true,querySelectorAll:()=>[]},api:()=>new Promise((resolve,reject)=>pending.push({resolve,reject})),$:s=>nodes[s]??=( {disabled:false,textContent:'',innerHTML:'',children:[{}],focus(){},classList:{add(){},remove(){}}})});
+const result=path=>({path,parent:'/',selectable:true,folders:[],favorites:[]});
+(async()=>{
+ const a=ui.browse('/slow'),b=ui.browse('/fast');assert.equal(ui.current,null);assert.equal(ui.$('#folder-use').disabled,true);
+ pending[1].resolve(result('/fast'));await b;pending[0].resolve(result('/slow'));await a;
+ assert.equal(ui.current,'/fast');assert.equal(ui.$('#folder-current').textContent,'/fast');
+ const closed=ui.browse('/closed');ui.dialog.open=false;++ui.epoch;pending[2].resolve(result('/closed'));await closed;assert.equal(ui.current,null);
+ ui.dialog.open=true;const bad=ui.browse('/offline');pending[3].reject(Error('offline'));await bad;
+ assert.equal(ui.current,null);assert.equal(ui.$('#folder-use').disabled,true);assert.equal(ui.$('#folder-status').textContent,'offline');
+ const unsafe=ui.browse('/internal');pending[4].resolve({...result('/internal'),selectable:false,reason:'protected'});await unsafe;
+ assert.equal(ui.current,null);assert.equal(ui.$('#folder-use').disabled,true);
+ // Creation disables navigation and never changes the storage draft itself.
+ ui.location={path:'/choose',identity:{device:1,inode:2},can_create:true};
+ ui.$('#folder-name').value='旅行';ui.$('#library-path').value='/original';
+ const creating=ui.create();assert.equal(ui.creating,true);
+ const count=pending.length;await ui.browse('/elsewhere');assert.equal(pending.length,count);
+ pending[count-1].reject(Error('already exists'));await creating;
+ assert.equal(ui.creating,false);assert.equal(ui.$('#library-path').value,'/original');
+ assert.equal(ui.$('#folder-status').textContent,'already exists');
+ console.log('Storage UI draft and directory race checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});

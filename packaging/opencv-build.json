@@ -1,0 +1,63 @@
+{
+  "source": {
+    "url": "https://files.pythonhosted.org/packages/1d/99/76b7c80252aa83c1af16393454aafd125a0287101afe8deb0a6821af0e30/opencv_python_headless-5.0.0.93.tar.gz",
+    "sha256": "b82f9831daab90b725c7c1ee1b36cb5732c367096ac76d119e64e14eb70d5f3c",
+    "directory": "opencv_python_headless-5.0.0.93"
+  },
+  "upstream_version": "5.0.0.93",
+  "local_version": "5.0.0.93+photodock3",
+  "build_wheels": [
+    {
+      "file": "cmake-3.31.10-py3-none-macosx_10_10_universal2.whl",
+      "sha256": "ad697643a00d9ba85179590a383c4f7401169b55ebf4b8b2938daf28c6bdeb6d"
+    },
+    {
+      "file": "distro-1.9.0-py3-none-any.whl",
+      "sha256": "7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2"
+    },
+    {
+      "file": "ninja-1.13.0-py3-none-macosx_10_9_universal2.whl",
+      "sha256": "fa2a8bfc62e31b08f83127d1613d10821775a0eb334197154c4d6067b7068ff1"
+    },
+    {
+      "file": "numpy-2.0.2-cp312-cp312-macosx_14_0_arm64.whl",
+      "sha256": "9a92ae5c14811e390f3767053ff54eaee3bf84576d99a2456391401323f4ec2c"
+    },
+    {
+      "file": "packaging-25.0-py3-none-any.whl",
+      "sha256": "29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484"
+    },
+    {
+      "file": "scikit_build-0.18.1-py3-none-any.whl",
+      "sha256": "a6860e300f6807e76f21854163bdb9db16afc74eadf34bd6a9947d3fdfcd725a"
+    },
+    {
+      "file": "setuptools-69.5.1-py3-none-any.whl",
+      "sha256": "c636ac361bc47580504644275c9ad802c50415c7522212252c033bd15f301f32"
+    },
+    {
+      "file": "wheel-0.45.1-py3-none-any.whl",
+      "sha256": "708e7481cc80179af0e556bbf0cc00b8444c7321e2700b8d8580231d13017248"
+    }
+  ],
+  "cmake_args": [
+    "-DWITH_FFMPEG=OFF",
+    "-DWITH_GSTREAMER=OFF",
+    "-DWITH_AVFOUNDATION=ON",
+    "-DWITH_OBSENSOR=OFF",
+    "-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0",
+    "-DCMAKE_OSX_ARCHITECTURES=arm64",
+    "-DBUILD_TESTS=OFF",
+    "-DBUILD_PERF_TESTS=OFF",
+    "-DBUILD_EXAMPLES=OFF",
+    "-DBUILD_opencv_apps=OFF",
+    "-DBUILD_opencv_java=OFF",
+    "-DWITH_AVIF=OFF",
+    "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
+    "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
+    "-DCMAKE_IGNORE_PREFIX_PATH=/opt/anaconda3;/opt/homebrew;/usr/local;/opt/local",
+    "-DCMAKE_C_FLAGS=-ffile-prefix-map=@ROOT@=PhotoDockBuild",
+    "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=@ROOT@=PhotoDockBuild"
+  ],
+  "diagnostic_build_info_host_paths_redacted": true
+}

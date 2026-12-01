@@ -1,0 +1,33 @@
+const assert=require('node:assert/strict');
+const {AssetDetails}=require('../web/asset_details.js');
+const nodes=new Map(),pending=[],focus=[];
+const opener={isConnected:true,disabled:false,getClientRects:()=>[{}],focus:()=>focus.push('opener')};
+function node(id){if(!nodes.has(id))nodes.set(id,{hidden:false,disabled:false,value:'',textContent:'',classList:{toggle(){}},removeAttribute(){},focus(){focus.push(id);},select(){this.selected=true;},addEventListener(name,cb){this[name]=cb;}});return nodes.get(id);}
+const dialog=node('#asset-detail-dialog');dialog.showModal=()=>dialog.open=true;dialog.close=()=>{dialog.open=false;dialog.closeHandler();};dialog.addEventListener=(name,cb)=>{if(name==='close')dialog.closeHandler=cb;};
+const doc={querySelector:node,querySelectorAll:()=>[]};
+const ui=new AssetDetails(doc,(url,body)=>new Promise((resolve,reject)=>pending.push({url,body,resolve,reject})));
+const record=id=>({asset:{id,name:'<img onerror=alert(1)>.ARW',path:'/recorded/照片.ARW',bytes:42,kind:'raw',captured:'',created:'2026-11-03T11:00:00',sha:'a'.repeat(64),preview:false,backup:'done'},can_reveal:true,metadata_basis:'archive_record'});
+(async()=>{
+ const a=ui.open('a',opener),b=ui.open('b',opener);pending[1].resolve(record('b'));await b;pending[0].resolve(record('a'));await a;
+ assert.equal(ui.asset.id,'b');assert.equal(node('#asset-detail-title').textContent,'<img onerror=alert(1)>.ARW');
+ assert.equal(node('#asset-detail-captured').textContent,'未记录拍摄日期');assert.match(node('#asset-detail-backup').textContent,/归档记录/);
+ const reveal=ui.reveal();assert.equal(node('#asset-detail-reveal').disabled,true);await ui.reveal();assert.equal(pending.length,3);
+ assert.deepEqual(pending[2].body,{id:'b'});const c=ui.open('c',opener);pending[2].resolve({requested:true});await reveal;
+ assert.equal(node('#asset-detail-reveal').disabled,true,'old reveal cannot enable new file actions before loading');
+ pending[3].resolve(record('c'));await c;
+ const error=ui.reveal();pending[4].reject(Error('磁盘未连接'));await error;
+ assert.match(node('#asset-detail-status').textContent,/磁盘未连接/);assert.equal(node('#asset-detail-reveal').disabled,false);
+ const retry=ui.reveal();pending[5].resolve({requested:true,content_reverified:false});await retry;
+ assert.match(node('#asset-detail-status').textContent,/未重新校验/);
+ await ui.copyPath();assert.equal(node('#asset-detail-path').selected,true,'clipboard unavailable keeps manual copy usable');
+ const slow=ui.open('d',opener);dialog.close();pending[6].resolve(record('d'));await slow;
+ assert.equal(ui.asset,null);assert.equal(dialog.open,false);assert.equal(focus.at(-1),'opener');
+ const wrong=ui.open('e',opener);pending[7].resolve(record('different'));await wrong;assert.equal(ui.asset,null);assert.equal(node('#asset-detail-retry').hidden,false);
+ const reload=node('#asset-detail-retry').onclick();pending[8].resolve({...record('e'),can_reveal:false,xmp_backup:{status:'versioned',checked_label:'2026-11-21 10:00:00',message:'未覆盖 <other>',adjacent_path:'/nas/a.xmp',snapshot_path:'/nas/.photodock-xmp-versions/new.xmp'}});await reload;
+ assert.equal(node('#asset-detail-reveal').disabled,true);assert.equal(node('#asset-detail-copy').disabled,false);
+ assert.match(node('#asset-detail-xmp').textContent,/相邻版本不同/);assert.match(node('#asset-detail-xmp').textContent,/<other>/);
+ assert.equal(node('#asset-detail-xmp-paths').hidden,false);assert.equal(node('#asset-detail-xmp-history').textContent,'/nas/.photodock-xmp-versions/new.xmp');
+ const nonRaw=ui.open('f',opener);pending[9].resolve({...record('f'),asset:{...record('f').asset,kind:'image'},xmp_backup:{status:'unsupported'}});await nonRaw;
+ assert.equal(node('#asset-detail-xmp-row').hidden,true);assert.equal(node('#asset-detail-xmp-paths').hidden,true);
+ console.log('Asset details UI passed: stale responses, close, id binding, reveal races, retry, metadata labels, clipboard fallback');
+})().catch(e=>{console.error(e);process.exitCode=1;});

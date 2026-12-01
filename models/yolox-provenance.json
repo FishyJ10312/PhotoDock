@@ -1,0 +1,5 @@
+{
+  "commit": "47534e27c9851bb1128ccc0102f1145e27f23f98",
+  "source": "https://raw.githubusercontent.com/opencv/opencv_zoo/47534e27c9851bb1128ccc0102f1145e27f23f98/models/object_detection_yolox/",
+  "model_sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+}

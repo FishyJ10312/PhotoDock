@@ -1,0 +1,7 @@
+DeepLabV3 MobileNetV3 Large / TorchVision COCO_WITH_VOC_LABELS_V1
+
+Official source: https://download.pytorch.org/models/deeplabv3_mobilenet_v3_large-fc3c493d.pth
+PhotoDock converts to ONNX opset17, softmax person channel15, 704x520 input. No training. Conversion record remains in backend/models/person-model.json.
+TorchVision v0.23.0 BSD-3-Clause text covers code. Official weight documentation asks users to determine applicable model/data terms for their use case:
+https://docs.pytorch.org/vision/stable/models.html#general-information-on-pre-trained-weights
+A separate explicit grant for redistribution of this converted weight has not been established in this audit. This model keeps the full-feature candidate on PUBLIC RELEASE HOLD. Do not mark it cleared merely because code is BSD or conversion parity passes.

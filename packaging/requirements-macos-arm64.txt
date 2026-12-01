@@ -1,0 +1,8 @@
+# Separate, portable CPython 3.12 application runtime. Does not change .venv.
+pyftpdlib==2.1.0
+Pillow==11.3.0
+numpy==2.2.6
+opencv-python-headless==5.0.0.93
+rawpy==0.25.1
+pyasyncore==1.0.4
+pyasynchat==1.0.4

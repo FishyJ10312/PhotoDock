@@ -1,0 +1,7 @@
+YOLOX-S / OpenCV Zoo
+
+The pinned directory README expressly licenses all files in that directory under Apache-2.0.
+Source: https://github.com/opencv/opencv_zoo/blob/47534e27c9851bb1128ccc0102f1145e27f23f98/models/object_detection_yolox/README.md
+LFS SHA256: c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063
+PhotoDock renames the file; model bytes are unchanged. Original Apache-2.0 and copyright notice remain in backend/models/yolox-LICENSE.
+No COCO dataset images or annotations are distributed. The statement covers the supplied model artifact; it is not a grant for third-party photos or trademarks.

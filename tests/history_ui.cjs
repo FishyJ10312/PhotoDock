@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
+const moduleSource=source.split('/* PhotoDock job history begin */')[1].split('/* PhotoDock job history end */')[0];
+const pending=[],rendered=[],nodes={},events={},entry={focused:false,focus(){this.focused=true;}};
+for(const id of ['history-status','history-newer','history-older','history-refresh','history-close'])nodes['#'+id]={disabled:false,textContent:''};
+const root={open:false,querySelector:s=>nodes[s],ownerDocument:{querySelector:()=>entry},
+ addEventListener:(event,callback)=>events[event]=callback,showModal(){this.open=true;},close(){this.open=false;events.close();}};
+const context={module:{exports:{}},fetch:url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}))};
+vm.runInNewContext(moduleSource,context);
+const history=new context.module.exports.JobHistory(root,jobs=>rendered.push(Array.from(jobs).map(j=>j.id)));
+const resolve=(index,jobs,next)=>pending[index].resolve({ok:true,json:async()=>({jobs:jobs.map(id=>({id})),next_cursor:next})});
+(async()=>{
+ const opening=history.open();assert.equal(pending[0].url,'/api/jobs');assert.ok(nodes['#history-older'].disabled);
+ root.close();assert.ok(entry.focused);
+ const reopen=history.open();resolve(1,['new'], '20');await reopen;resolve(0,['stale'],null);await opening;
+ assert.deepEqual(rendered.at(-1),['new']);assert.equal(history.index,0);assert.equal(history.next,'20');
+ assert.ok(nodes['#history-newer'].disabled);assert.equal(nodes['#history-older'].disabled,false);
+ const older=nodes['#history-older'].onclick();assert.equal(pending[2].url,'/api/jobs?before=20');
+ assert.ok(nodes['#history-older'].disabled);resolve(2,['earliest-final'],null);await older;
+ assert.equal(history.index,1);assert.deepEqual(rendered.at(-1),['earliest-final']);
+ assert.equal(nodes['#history-newer'].disabled,false);assert.ok(nodes['#history-older'].disabled);
+ const newer=nodes['#history-newer'].onclick();assert.equal(pending[3].url,'/api/jobs');resolve(3,['latest'], '25');await newer;
+ assert.equal(history.index,0);assert.equal(history.next,'25');
+ const failed=nodes['#history-refresh'].onclick();pending[4].reject(Error('generated offline'));await failed;
+ assert.equal(nodes['#history-status'].textContent,'generated offline');assert.equal(history.loading,false);assert.equal(nodes['#history-refresh'].disabled,false);
+ assert.deepEqual(rendered.at(-1),['latest'],'Failed refresh must retain the last successful list');
+ assert.equal(history.index,0);assert.equal(history.next,'25','Failed refresh must retain the next cursor');
+ assert.deepEqual(Array.from(history.cursors),[null],'Failed refresh must retain the previous-page cursor stack');
+ const finalLoad=nodes['#history-refresh'].onclick();root.close();resolve(5,['closed-response'],null);await finalLoad;
+ assert.deepEqual(rendered.at(-1),[]);
+ console.log('History UI contracts passed: bounded navigation, stale close/reopen, previous cursor, error retry, close focus');
+})().catch(error=>{console.error(error);process.exitCode=1;});

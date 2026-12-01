@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "files": {
+    "python/LICENSE.bzip2.txt": "1f38bbc7caacafd65169276d759c0d88c991b753b643ce35d0e45ea1971dd441",
+    "python/LICENSE.cpython.txt": "86e61415828a8b5b06ec8d024e6f086ce155a8b85fd0c419c0ba4dc004e74fdd",
+    "python/LICENSE.expat.txt": "122f2c27000472a201d337b9b31f7eb2b52d091b02857061a8880371612d9534",
+    "python/LICENSE.libedit.txt": "29cea33c32bbc9785142386377915612a2fa786482c46843383384aded2e09b1",
+    "python/LICENSE.libffi.txt": "deaf3a42effb551a5b140fa9afefed183a27f1341c6d1bf430d106a5e6931fc0",
+    "python/LICENSE.liblzma.txt": "9a4062de0a2c388a98cf35a35d348b62fa97c838a71c3c28ee1a2d7d0a565b02",
+    "python/LICENSE.libuuid.txt": "122ee1f7e258f2c3c0e538a75c037684f420454bf3850ddc74ce750bbf5fe86b",
+    "python/LICENSE.mpdecimal.txt": "669512af7219f58be03a398766d7c9da11a3b3df9d3f05cb74c5ceca25c8da3b",
+    "python/LICENSE.ncurses.txt": "87a4c4442337b8968ef956031c406b74f9cb7149b7ba87311bdaba534816201c",
+    "python/LICENSE.openssl-1.1.txt": "9c04cce50c4989d5601dd8b07f6ab922c40388b66ac736c9007cb1ed9d9dd560",
+    "python/LICENSE.openssl-3.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+    "python/LICENSE.sqlite.txt": "38bef3d28b24f145ea293bd3b6eb4b20396982abc8303128fb493986ea5bc719",
+    "python/LICENSE.tcl.txt": "c0a69a2bfd757361ec7e6143973b103c90409316b49e9c88db26ad6388e79f16",
+    "python/LICENSE.zlib.txt": "818922b2620f12801a12bf78e399644a30990e66824abd8ca8ec24d451d6f92c",
+    "python/BUILD-LICENSE-INDEX.json": "78f7e825e4591b8feb1de4ab2982a47e472d4fd6cf5cfd864aeb90143c1c19a5",
+    "libraw/LICENSE.LGPL.txt": "eea173a556abac0370461e57e12aab266894ea6be3874c2be05fd87871f75449",
+    "libraw/LICENSE.CDDL.txt": "0e3098d2d54a12434715f6679ea408d57da5e8d613c385c58ecc6fe5d30cc81f",
+    "libraw/x3f_tools-COPYRIGHT.txt": "4960ed8d4fe17a84fae9a50b0d18cd3e24abb4d68cdc4217610910b10e597e67",
+    "libraw/dcb_demosaic-COPYRIGHT.txt": "b4780b64025b7fd7412538c95c1053deb3b2db0e27f4f1d7a3d7b1ddf8b04180",
+    "models/YOLOX-MODEL-NOTICE.txt": "73f0f8477e08e282792a19ef35e43c22b73615526e745c67ae53b2c4a3c46a1f",
+    "models/DEEPLAB-MODEL-NOTICE.txt": "bd5aecc3df632a4a5d96cb3c35cc19fcf1bbf1646eb31e73b4c3d826e1e97d6d",
+    "python/LICENSE.itcl.txt": "b61edfaeead97546bc62b1f205b046f2e440b83bfc517bc0932b93bc3d505865",
+    "python/LICENSE.thread.txt": "0a03981c40f7813ce6ddbdfce9882020bcfd696ea044b21ef07619ed9b86abae"
+  },
+  "origins": {
+    "python/LICENSE.bzip2.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.bzip2.txt"
+    },
+    "python/LICENSE.cpython.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.cpython.txt"
+    },
+    "python/LICENSE.expat.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.expat.txt"
+    },
+    "python/LICENSE.libedit.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.libedit.txt"
+    },
+    "python/LICENSE.libffi.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.libffi.txt"
+    },
+    "python/LICENSE.liblzma.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.liblzma.txt"
+    },
+    "python/LICENSE.libuuid.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.libuuid.txt"
+    },
+    "python/LICENSE.mpdecimal.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.mpdecimal.txt"
+    },
+    "python/LICENSE.ncurses.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.ncurses.txt"
+    },
+    "python/LICENSE.openssl-1.1.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.openssl-1.1.txt"
+    },
+    "python/LICENSE.openssl-3.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.openssl-3.txt"
+    },
+    "python/LICENSE.sqlite.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.sqlite.txt"
+    },
+    "python/LICENSE.tcl.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.tcl.txt"
+    },
+    "python/LICENSE.zlib.txt": {
+      "archive": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "member": "python/licenses/LICENSE.zlib.txt"
+    },
+    "python/BUILD-LICENSE-INDEX.json": {
+      "derived_from": "python/PYTHON.json"
+    },
+    "libraw/LICENSE.LGPL.txt": {
+      "archive": "libraw-9646d77.tar.gz",
+      "member": "LibRaw-9646d776c7c61976080a8f2be67928df0750493e/LICENSE.LGPL"
+    },
+    "libraw/LICENSE.CDDL.txt": {
+      "archive": "libraw-9646d77.tar.gz",
+      "member": "LibRaw-9646d776c7c61976080a8f2be67928df0750493e/LICENSE.CDDL"
+    },
+    "libraw/x3f_tools-COPYRIGHT.txt": {
+      "archive": "libraw-9646d77.tar.gz",
+      "member": "LibRaw-9646d776c7c61976080a8f2be67928df0750493e/internal/x3f_tools.h",
+      "extraction": "complete embedded third-party copyright/license comment; original bytes"
+    },
+    "libraw/dcb_demosaic-COPYRIGHT.txt": {
+      "archive": "libraw-9646d77.tar.gz",
+      "member": "LibRaw-9646d776c7c61976080a8f2be67928df0750493e/src/demosaic/dcb_demosaic.cpp",
+      "extraction": "complete embedded third-party copyright/license comment; original bytes"
+    },
+    "models/YOLOX-MODEL-NOTICE.txt": {
+      "evidence": "pinned official model directory README and LFS pointer"
+    },
+    "models/DEEPLAB-MODEL-NOTICE.txt": {
+      "evidence": "official TorchVision model source and weight-terms documentation; reviewed 2026-11-02"
+    },
+    "python/LICENSE.itcl.txt": {
+      "url": "https://github.com/tcltk/itcl/blob/itcl-4-3-8/license.terms",
+      "version_tag": "itcl-4-3-8",
+      "extraction": "complete upstream text from GitHub connector; UTF-8"
+    },
+    "python/LICENSE.thread.txt": {
+      "url": "https://github.com/tcltk/thread/blob/thread-3-0-6/license.terms",
+      "version_tag": "thread-3-0-6",
+      "extraction": "complete upstream text from GitHub connector; UTF-8"
+    }
+  },
+  "bindings": {
+    "runtime/bin/python3.12": "2d96eb826dc74db4fcd5da6dde045a6fa145e292e07e69d1bdd1a19fa90ffc22",
+    "runtime/lib/libtcl9.0.dylib": "5f79da3b1369665ffbdb4bd407d330f0535487d950d334e4d092e57be6c6a0be",
+    "runtime/lib/libpython3.12.dylib": "ac6c8dce75157c9666510e5f24bf6035c53aec09a5b028e16821006aebb82b36",
+    "runtime/lib/libtcl9tk9.0.dylib": "9e44fe1e0016fc6b046a4ea21eeb54877a7103709dd856c16f3f5a8ff796215b",
+    "runtime/lib/python3.12/lib-dynload/_tkinter.cpython-312-darwin.so": "8e07fa2b864affa2953681f88c3f41ff13c216bd9247de1112e77ac176c42040",
+    "runtime/lib/python3.12/lib-dynload/_dbm.cpython-312-darwin.so": "cce146de14c650f8e8fca91ede13236d728a799af640e154a82ea62b7aa1b4de",
+    "runtime/lib/python3.12/lib-dynload/_crypt.cpython-312-darwin.so": "90bf9c04f27b2fa834cc1c02cec6efeb9cb342df35fa6fdf81472a7cd0fe0246",
+    "models/person-deeplabv3-mobilenet-v3.onnx": "196734c32cca8e509627c30cc8df3ded2e578a15d7654e476fbdc85f7f1e2850",
+    "models/person-detector-yolox.onnx": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+    "models/person-model.json": "6aab06ec451fd1a59965a80cbd4aa6fbfb2985cbfa1291b997e19ced07808347",
+    "models/yolox-provenance.json": "a417ffd045fea3ac0fc126add43d658a5d2e9435bcc7147664aeba50a012b819",
+    "models/torchvision-LICENSE": "6502f676851cfe25f8af75531dfb32375b7325b73c37e7b43741fa422893e71d",
+    "models/yolox-LICENSE": "0ec3668d3274bcf29e8a29e9576d5a2cd96fc78d3c5bec4387355a796e5d9088",
+    "runtime/lib/thread3.0.6/libtcl9thread3.0.6.dylib": "26ebe32d24fae28eea9b5e3f788e301fca8b1487060dbb3bf1c64cd1b1d2386a",
+    "runtime/lib/thread3.0.6/libthread3.0.6.dylib": "6448665438d2a4888b8bc7561b971e61805c8b0f0e0ede6ebad389b78d364e5d",
+    "runtime/lib/itcl4.3.8/libitcl4.3.8.dylib": "aee2341883cd009dc6f06ba289d0591b2f0c1c8bda8f0790683d0eb94b0dd270",
+    "runtime/lib/itcl4.3.8/libtcl9itcl4.3.8.dylib": "819c2e28780cd16ab4747f4dd068ad94f07408b89920820c7b9bc4670dba1df3"
+  },
+  "public_release_admitted": false,
+  "model_review": {
+    "yolox": "explicit upstream directory grant; retain Apache notice and exact provenance",
+    "deeplab": "hold: separate redistribution permission not established"
+  },
+  "release_blockers": [
+    "deeplab-weight-terms",
+    "photodock-project-license",
+    "developer-id-notarization",
+    "hardware-acceptance"
+  ]
+}

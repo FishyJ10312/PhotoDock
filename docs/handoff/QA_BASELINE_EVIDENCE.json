@@ -1,0 +1,174 @@
+{
+  "scope": "Recorded measurements from generated-fixture original baseline, not new hardware tests. Full source run on original machine used local model files.",
+  "original_build473_suite": {
+    "tests": 963,
+    "seconds": 449.003,
+    "passed": true
+  },
+  "records": {
+    "build470_card": {
+      "original_local_record": "qa/release-build470/card-run.log",
+      "measurement": {
+        "simulated_card": true,
+        "valid_media": 1000,
+        "videos": 1,
+        "eligible": 1010,
+        "excluded_by_hand": 10,
+        "excluded_by_date": 2,
+        "done_before_pause": 26,
+        "final_done": 1000,
+        "live_progress_done": 26,
+        "live_archive_count": 27,
+        "offline_paused": true,
+        "wrong_volume_uuid_rejected": true,
+        "original_volume_uuid_accepted": true,
+        "source_count": 1013,
+        "source_sha_unchanged": true,
+        "archived_sum_bytes": 72203374,
+        "archive_sha_size_match": 1000,
+        "duplicates": 0,
+        "missing": 0,
+        "extra": 0,
+        "fragment_files": 0,
+        "scan_seconds": 0.561,
+        "before_pause_seconds": 9.305,
+        "resume_seconds": 305.41,
+        "whole_seconds": 325.22,
+        "build": 470,
+        "dmghash": "ac981232313d180ab50b4b84ca556f6c39005e993ddeaddfbdcc178520834e7e",
+        "settings_match": true,
+        "rss_samples": 639,
+        "sampled_tree_peak_mib": 153.31
+      }
+    },
+    "build471_card": {
+      "original_local_record": "qa/release-build471/card-run.log",
+      "measurement": {
+        "simulated_card": true,
+        "valid_media": 1000,
+        "videos": 1,
+        "eligible": 1010,
+        "excluded_by_hand": 10,
+        "excluded_by_date": 2,
+        "done_before_pause": 25,
+        "final_done": 1000,
+        "live_progress_done": 25,
+        "live_archive_count": 26,
+        "offline_paused": true,
+        "wrong_volume_uuid_rejected": true,
+        "original_volume_uuid_accepted": true,
+        "source_count": 1013,
+        "source_sha_unchanged": true,
+        "archived_sum_bytes": 72203374,
+        "archive_sha_size_match": 1000,
+        "duplicates": 0,
+        "missing": 0,
+        "extra": 0,
+        "fragment_files": 0,
+        "scan_seconds": 0.371,
+        "before_pause_seconds": 3.741,
+        "resume_seconds": 122.264,
+        "whole_seconds": 138.364,
+        "build": 471,
+        "dmghash": "f9f345fe000ff2bf52d0db7e8d5b11f7121a49a4c9515fd4571d5da9fe1a0578",
+        "settings_match": true,
+        "rss_samples": 284,
+        "sampled_tree_peak_mib": 147.53
+      }
+    },
+    "build472_pairs": {
+      "original_local_record": "qa/release-build472/pair-run.log",
+      "measurement": {
+        "simulated_card": true,
+        "source_media_count": 122,
+        "source_sidecars": 121,
+        "selected_pairs": 80,
+        "excluded_raw": 40,
+        "excluded_jpeg": 2,
+        "paused_count": 10,
+        "offline_paused": true,
+        "wrong_volume_rejected": true,
+        "remount_device_changed": true,
+        "raw_size_sha_match": 80,
+        "xmp_size_sha_match": 80,
+        "imported_rating_match": 80,
+        "archive_files": 160,
+        "duplicate_pairs": 80,
+        "additional_archive_files": 0,
+        "source_sha_unchanged": true,
+        "no_spool_or_parts": true,
+        "seconds": 54.107,
+        "build": 472,
+        "dmghash": "6e8f7e292ecf55fcc0e8dea84d08701e32fe55f44cf529d71b0def9df33162d6",
+        "settings_match": true,
+        "rss_samples": 132,
+        "sampled_tree_peak_mib": 133.17
+      }
+    },
+    "build472_large_pairs": {
+      "original_local_record": "qa/release-build472/large-pair-run.log",
+      "measurement": {
+        "generated_not_decodable_raw": true,
+        "raw_count": 8,
+        "raw_bytes": 268435456,
+        "verified_pairs": 8,
+        "source_unchanged": true,
+        "extra_files": 0,
+        "scan_seconds": 0.377,
+        "total_import_seconds": 2.979,
+        "build": 472,
+        "dmghash": "6e8f7e292ecf55fcc0e8dea84d08701e32fe55f44cf529d71b0def9df33162d6",
+        "settings_match": true,
+        "rss_samples": 28,
+        "sampled_tree_peak_mib": 128.97
+      }
+    },
+    "build473_nas": {
+      "original_local_record": "qa/release-build473/nas-xmp-run.log",
+      "measurement": {
+        "simulated_nas_directory": true,
+        "generated_opaque_raw": true,
+        "initial_verified_pairs": 8,
+        "raw_bytes": 67108864,
+        "initial_seconds": 4.168,
+        "latest_versioned_edits": 2,
+        "history_snapshots": 10,
+        "adjacent_preserved": 8,
+        "wrong_identity_rejected": true,
+        "offline_recovered": true,
+        "same_size_corruption_detected_and_raw_status_revoked": true,
+        "raw_backup_restored": true,
+        "final_raw_verified": 8,
+        "extra_parts": 0,
+        "settings_match": true,
+        "source_card_unchanged": true,
+        "whole_seconds": 11.339,
+        "build": 473,
+        "dmghash": "c7c572010602054c9aaf4bd5c5ad932db6de82817047a0b31823c55788f7d0de",
+        "rss_samples": 40,
+        "sampled_tree_peak_mib": 157.73
+      }
+    },
+    "build473_summary": {
+      "original_local_record": "qa/release-build473/summary-performance.json",
+      "measurement": {
+        "generated_assets": 100000,
+        "observed_status_rows": 90000,
+        "counts": {
+          "absent": 30000,
+          "done": 30000,
+          "pending": 10000,
+          "versioned": 30000
+        },
+        "query_ms": [
+          71.461,
+          71.778,
+          70.833,
+          69.475,
+          69.725
+        ],
+        "media_reads": 0
+      }
+    }
+  }
+}

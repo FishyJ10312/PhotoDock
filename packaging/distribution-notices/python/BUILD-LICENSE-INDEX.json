@@ -1,0 +1,280 @@
+{
+  "source_archive": {
+    "name": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+    "size": 54682677,
+    "digest": "sha256:dbefa04d4107b449e17022f9c78d3eacbd37a1aa8c166c6220dbd95addf3f318",
+    "browser_download_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260901/cpython-3.12.14%2B20260901-aarch64-apple-darwin-pgo%2Blto-full.tar.zst"
+  },
+  "metadata_sha256": "9a7d35d006a7500c6ec7b8ea6324972d7fa8b7119d4707e2f5c51f903816469a",
+  "extension_licenses": {
+    "_bz2": {
+      "licenses": [
+        "bzip2-1.0.6"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.bzip2.txt"
+      ],
+      "links": [
+        {
+          "name": "bz2",
+          "path_static": "build/lib/libbz2.a"
+        }
+      ]
+    },
+    "_ctypes": {
+      "licenses": [
+        "MIT"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.libffi.txt"
+      ],
+      "links": [
+        {
+          "name": "dl",
+          "system": true
+        },
+        {
+          "name": "ffi",
+          "path_static": "build/lib/libffi.a"
+        }
+      ]
+    },
+    "_curses": {
+      "licenses": [
+        "X11"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.ncurses.txt"
+      ],
+      "links": [
+        {
+          "name": "ncurses",
+          "system": true
+        }
+      ]
+    },
+    "_curses_panel": {
+      "licenses": [
+        "X11"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.ncurses.txt"
+      ],
+      "links": [
+        {
+          "name": "ncurses",
+          "system": true
+        },
+        {
+          "name": "panel",
+          "system": true
+        }
+      ]
+    },
+    "_decimal": {
+      "licenses": [
+        "BSD-2-Clause"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.mpdecimal.txt"
+      ],
+      "links": [
+        {
+          "name": "mpdec",
+          "path_static": "build/lib/libmpdec.a"
+        }
+      ]
+    },
+    "_hashlib": {
+      "licenses": [
+        "Apache-2.0",
+        "OpenSSL"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.openssl-1.1.txt",
+        "licenses/LICENSE.openssl-3.txt"
+      ],
+      "links": [
+        {
+          "name": "crypto",
+          "path_static": "build/lib/libcrypto.a"
+        }
+      ]
+    },
+    "_lzma": {
+      "licenses": [
+        "0BSD"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.liblzma.txt"
+      ],
+      "links": [
+        {
+          "name": "lzma",
+          "path_static": "build/lib/liblzma.a"
+        },
+        {
+          "name": "pthread",
+          "system": true
+        }
+      ]
+    },
+    "_sqlite3": {
+      "licenses": [
+        "Zlib"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.sqlite.txt",
+        "licenses/LICENSE.zlib-ng.txt",
+        "licenses/LICENSE.zlib.txt"
+      ],
+      "links": [
+        {
+          "name": "sqlite3",
+          "path_static": "build/lib/libsqlite3.a"
+        },
+        {
+          "name": "z",
+          "system": true
+        }
+      ]
+    },
+    "_ssl": {
+      "licenses": [
+        "Apache-2.0",
+        "OpenSSL"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.openssl-1.1.txt",
+        "licenses/LICENSE.openssl-3.txt"
+      ],
+      "links": [
+        {
+          "name": "crypto",
+          "path_static": "build/lib/libcrypto.a"
+        },
+        {
+          "name": "ssl",
+          "path_static": "build/lib/libssl.a"
+        }
+      ]
+    },
+    "_tkinter": {
+      "licenses": [
+        "TCL",
+        "Zlib"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.tcl.txt",
+        "licenses/LICENSE.zlib-ng.txt",
+        "licenses/LICENSE.zlib.txt"
+      ],
+      "links": [
+        {
+          "framework": true,
+          "name": "CoreFoundation"
+        },
+        {
+          "name": "pthread",
+          "system": true
+        },
+        {
+          "name": "tcl9.0",
+          "system": true
+        },
+        {
+          "name": "tcl9tk9.0",
+          "system": true
+        },
+        {
+          "name": "tclstub",
+          "path_static": "build/lib/libtclstub.a"
+        },
+        {
+          "name": "tkstub",
+          "path_static": "build/lib/libtkstub.a"
+        },
+        {
+          "name": "z",
+          "system": true
+        }
+      ]
+    },
+    "_uuid": {
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.libuuid.txt"
+      ],
+      "links": [
+        {
+          "name": "uuid",
+          "path_static": "build/lib/libuuid.a"
+        }
+      ]
+    },
+    "binascii": {
+      "licenses": [
+        "Zlib"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.zlib-ng.txt",
+        "licenses/LICENSE.zlib.txt"
+      ],
+      "links": [
+        {
+          "name": "z",
+          "system": true
+        }
+      ]
+    },
+    "pyexpat": {
+      "licenses": [
+        "MIT"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.expat.txt"
+      ],
+      "links": [
+        {
+          "name": "expat",
+          "path_static": "build/lib/libexpat.a"
+        }
+      ]
+    },
+    "readline": {
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.libedit.txt"
+      ],
+      "links": [
+        {
+          "name": "edit",
+          "system": true
+        }
+      ]
+    },
+    "zlib": {
+      "licenses": [
+        "Zlib"
+      ],
+      "upstream_paths": [
+        "licenses/LICENSE.zlib-ng.txt",
+        "licenses/LICENSE.zlib.txt"
+      ],
+      "links": [
+        {
+          "name": "z",
+          "system": true
+        }
+      ]
+    }
+  },
+  "upstream_unprovided_alternative": [
+    "licenses/LICENSE.zlib-ng.txt"
+  ],
+  "note": "zlib-ng alternative is not present; selected build links system libz; original zlib text retained. Metadata is descriptive, not a blanket license grant."
+}

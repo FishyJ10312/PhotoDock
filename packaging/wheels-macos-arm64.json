@@ -1,0 +1,51 @@
+[
+  {
+    "name": "numpy",
+    "version": "2.2.6",
+    "file": "numpy-2.2.6-cp312-cp312-macosx_14_0_arm64.whl",
+    "bytes": 5084103,
+    "sha256": "894b3a42502226a1cac872f840030665f33326fc3dac8e57c607905773cdcde3"
+  },
+  {
+    "name": "opencv-python-headless",
+    "version": "5.0.0.93",
+    "file": "opencv_python_headless-5.0.0.93-cp37-abi3-macosx_13_0_arm64.whl",
+    "bytes": 48322581,
+    "sha256": "030ca5e0837a2963ab36ef896baa9767eb8d2b83353fb28af5a521e40dd8756f"
+  },
+  {
+    "name": "pillow",
+    "version": "11.3.0",
+    "file": "pillow-11.3.0-cp312-cp312-macosx_11_0_arm64.whl",
+    "bytes": 4686296,
+    "sha256": "921bd305b10e82b4d1f5e802b6850677f965d8394203d182f078873851dada69"
+  },
+  {
+    "name": "pyasynchat",
+    "version": "1.0.4",
+    "file": "pyasynchat-1.0.4-py3-none-any.whl",
+    "bytes": 7753,
+    "sha256": "167feb25d635a01b61338e17e9ab1e3372cd9274005af4083dcda52d51f64a76"
+  },
+  {
+    "name": "pyasyncore",
+    "version": "1.0.4",
+    "file": "pyasyncore-1.0.4-py3-none-any.whl",
+    "bytes": 10032,
+    "sha256": "9e5f6dc9dc057c56370b7a5cdb4c4670fd4b0556de2913ed1f428cd6a5366895"
+  },
+  {
+    "name": "pyftpdlib",
+    "version": "2.1.0",
+    "file": "pyftpdlib-2.1.0-py3-none-any.whl",
+    "bytes": 82742,
+    "sha256": "8676939d61eb69f6438ff029f37c2d4828a6f41c80a750567d225c3d80c2c20d"
+  },
+  {
+    "name": "rawpy",
+    "version": "0.25.1",
+    "file": "rawpy-0.25.1-cp312-cp312-macosx_11_0_arm64.whl",
+    "bytes": 1011870,
+    "sha256": "c4cd188819bf2e99b399e56f84adc22551f8db6bf645e95c36e86b6fed910246"
+  }
+]
