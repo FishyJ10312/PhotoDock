@@ -31,6 +31,8 @@ def public_jobs(rows, controls=None):
                 and isinstance(f.get('id'), str)]
             job['alignment_can_exclude'] = options.get('alignment_can_exclude') is True
             job['ids'] = [i for i in options.get('ids', []) if isinstance(i, str)][:30]
+        if job.get('status') == 'error' and isinstance(options.get('refusal'), str):
+            job['refusal'] = options['refusal']     # why a time composite was refused, for the interface
         control=(controls or {}).get(job['id'],{})
         job['phase']=control.get('phase',job['status'])
         job['can_cancel']=bool(control.get('can_cancel') and job['status'] in ('queued','running'))

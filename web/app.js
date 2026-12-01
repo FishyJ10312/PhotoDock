@@ -429,8 +429,8 @@ function renderAssets(){
  }
 }
 function renderJobList(jobs,container,empty='先生成预览，确认选区后再导出成片。'){
- const names={long:'计算长曝光',portrait:'合照区域救片'},labels={queued:'排队中',running:'处理中',cancelling:'正在停止',cancelled:'已停止',done:'已生成',error:'未完成',interrupted:'已中断'};
- const phases={preparing:'读取照片',aligning:'对齐背景',detecting:'识别人像',merging:'合成画面',saving:'最终保存'};
+ const names={long:'计算长曝光',portrait:'合照区域救片',sequence:'时间合成'},labels={queued:'排队中',running:'处理中',cancelling:'正在停止',cancelled:'已停止',done:'已生成',error:'未完成',interrupted:'已中断'};
+ const phases={preparing:'读取照片',aligning:'对齐背景',detecting:'识别人像',subjects:'识别主体',merging:'合成画面',saving:'最终保存'};
  const doc=container.ownerDocument,previous=doc?.activeElement;
  const focusedRow=container.contains(previous)?previous.closest('[data-job-row]')?.dataset.jobRow:null;
  const focusKind=focusedRow?['data-cancel-job','data-compare','data-view-result'].find(attr=>previous.hasAttribute(attr)):null;
