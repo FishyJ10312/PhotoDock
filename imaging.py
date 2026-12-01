@@ -43,14 +43,9 @@ def warp_exclusion_mask(mask, matrix, shape):
 def read_rgb(path, max_side=4000):
     if type(max_side) is not int or max_side < 1:
         raise ValueError('图像最长边必须为正整数')
-    with Image.open(path) as src:
-        # Apply orientation and the embedded profile before any resampling.
-        try:
-            rgb = srgb_image(src, None)
-        finally:
-            # The context manager closes the file, but retains decoded pixels.
-            # srgb_image returns an independent image; release the source core.
-            src.close()
+    from compose_decode import open_srgb
+    # Apply orientation and the embedded profile before any resampling.
+    rgb = open_srgb(path, max_side)
     try:
         w, h = rgb.size
         if max(w, h) <= max_side:
@@ -317,17 +312,20 @@ class Composer:
         feather = params.get('feather', 1/12)
         if type(feather) not in (int, float) or not math.isfinite(feather) or not 0 <= feather <= .25:
             raise ValueError('羽化比例须为 0–25%')
+        from compose_decode import format_family, supported
+        if not all(supported(self.lib.asset(aid)['path']) for aid in ids):
+            from compose_decode import UNSUPPORTED_MESSAGE
+            raise ValueError(UNSUPPORTED_MESSAGE)
+        if len({format_family(self.lib.asset(aid)['path']) for aid in ids}) != 1:
+            raise ValueError('ARW 请单独成组合成，不要和 JPEG、PNG、TIFF、HEIF 混选，否则色调不一致')
         assets = []
         dimensions = []
         for aid in ids:
             a = self.lib.asset(aid)
-            if Path(a['path']).suffix.lower() not in ('.jpg', '.jpeg', '.png', '.tif', '.tiff'):
-                raise ValueError('合成 v1 仅支持 JPEG、PNG、TIFF；RAW 可接收归档')
-            with Image.open(a['path']) as source:
-                size = source.size
-                if source.getexif().get(274, 1) in (5,6,7,8):
-                    size = (size[1],size[0])
-                dimensions.append(size)
+            from compose_decode import UNSUPPORTED_MESSAGE, oriented_size, supported
+            if not supported(a['path']):
+                raise ValueError(UNSUPPORTED_MESSAGE)
+            dimensions.append(oriented_size(a['path']))
             assets.append({'id':aid,'name':a['name'],'sha':a['sha']})
         if len(set(dimensions)) != 1:
             raise ValueError('照片尺寸或 EXIF 方向不一致，请选择同一组照片')

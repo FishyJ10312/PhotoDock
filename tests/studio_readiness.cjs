@@ -50,8 +50,9 @@ async function run(name){
   nodes['#protect-check'].checked=false;nodes['#clean-region-check'].checked=true;nodes['#clean-region-check'].onchange();assert.equal(nodes['#protect-check'].checked,false);
   nodes['#fusion-mode'].value='smooth';nodes['#fusion-mode'].onchange();await api.compose(false);assert.equal(h.calls[2][1].remove_people,false);assert.equal(h.calls[2][1].small_people,false);assert.equal(h.calls[2][1].preserve_motion,false);assert.equal(nodes['#preserve-motion-check'].disabled,true);assert.equal(h.calls[2][1].clean_roi,null);assert.equal(nodes['#people-check'].disabled,true);
  }else if(name==='formats'){
-  for(const ext of ['ARW','HEIC','MP4']){h.reply.assets[1].name='other.'+ext;api.update();blocked(/JPEG.*RAW/);await assert.rejects(api.compose(false));}
-  for(const ext of ['jpg','JPEG','PNG','TIF','tiff']){h.reply.assets[1].name='other.'+ext;api.update();ready();}
+  for(const ext of ['MP4','CR3','NEF']){h.reply.assets[1].name='other.'+ext;api.update();blocked(/JPEG.*ARW/);await assert.rejects(api.compose(false));}
+  h.reply.assets[1].name='other.ARW';api.update();blocked(/ARW 请单独成组/);await assert.rejects(api.compose(false));
+  for(const ext of ['jpg','JPEG','PNG','TIF','tiff','HEIC','heif','HIF']){h.reply.assets[1].name='other.'+ext;api.update();ready();}
   api.select(['0','missing']);blocked(/不在当前列表/);assert.equal(h.calls.length,0);
  }else if(name==='regions'){
   h.mode('portrait');api.render();blocked(/主图.*加载/);h.images[0].onerror();blocked(/未能加载/);

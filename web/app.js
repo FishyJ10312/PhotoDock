@@ -589,7 +589,8 @@ function composeProblem(){
  if(mode==='long'&&$('#fusion-mode').value==='clean'&&state.people_model===false&&$('#people-check').checked)return '此草稿启用了自动人像识别。请取消该选项，使用框选或画笔继续。';
  const assets=selected.map(id=>state.assets.find(a=>a.id===id));
  if(assets.some(a=>!a))return '部分选片不在当前列表，请回照片库重新选择。';
- if(assets.some(a=>! /\.(jpe?g|png|tiff?)$/i.test(a.name)))return '合成支持 JPEG、PNG、TIFF；请取消选中的 RAW、HEIF 或视频。';
+ if(assets.some(a=>! /\.(jpe?g|png|tiff?|heic|heif|hif|arw)$/i.test(a.name)))return '合成支持 JPEG、PNG、TIFF、HEIF 和 Sony ARW；请取消选中的视频或其他 RAW。';
+ if(assets.some(a=>/\.arw$/i.test(a.name))&&!assets.every(a=>/\.arw$/i.test(a.name)))return 'ARW 请单独成组合成，不要和 JPEG、PNG、TIFF、HEIF 混选，否则色调不一致。';
  if(brushEditor?.enabled){
   if(mode!=='long'||$('#fusion-mode').value!=='clean')return '画笔移除需要计算长曝光的清除模式，或先关闭画笔选择。';
   if($('#protect-check').checked||$('#clean-region-check').checked||$('#detail-check')?.checked)return '画笔移除与矩形选区分别使用，请关闭其他选区用途。';
