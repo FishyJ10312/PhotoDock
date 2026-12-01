@@ -34,6 +34,12 @@
     this.$('#asset-detail-kind').textContent=kind;
     this.$('#asset-detail-size').textContent=(a.bytes>=1024**3?(a.bytes/1024**3).toFixed(2)+' GB':(a.bytes/1024**2).toFixed(2)+' MB')+' · '+a.bytes.toLocaleString()+' 字节';
     this.$('#asset-detail-captured').textContent=a.captured?String(a.captured).replace('T',' '):'未记录拍摄日期';
+    const c=a.camera&&typeof a.camera==='object'?a.camera:{};
+    const body=[c.make,c.model].filter(Boolean).join(' '),lens=c.lens||'';
+    const exposure=[c.focal_length&&(c.focal_length+(c.focal_length_35mm&&c.focal_length_35mm!==c.focal_length?'（等效 '+c.focal_length_35mm+'）':'')),c.aperture,c.exposure,c.iso&&('ISO '+c.iso)].filter(Boolean).join(' · ');
+    const cameraRow=this.$('#asset-detail-camera-row'),exposureRow=this.$('#asset-detail-exposure-row');
+    if(cameraRow){cameraRow.hidden=!(body||lens);this.$('#asset-detail-camera').textContent=[body,lens].filter(Boolean).join(' · ');}
+    if(exposureRow){exposureRow.hidden=!exposure;this.$('#asset-detail-exposure').textContent=exposure;}
     this.$('#asset-detail-created').textContent=a.created.replace('T',' ');
     this.$('#asset-detail-backup').textContent=({done:'原片副本已校验（归档记录）',pending:'原片待复制',error:'原片副本待重试',disabled:'未启用副本'})[a.backup]||'未记录原片副本状态';
     const xmp=result.xmp_backup||{},xs=xmp.status||'pending';

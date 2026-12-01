@@ -9,7 +9,7 @@ import numpy as np
 import cv2
 from PIL import Image
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'qa'))
+sys.path.insert(0,str(Path(__file__).resolve().parent/'baselines'))
 from v032_fixtures import moving_scene, corner_chart
 from core import Library,digest
 from imaging import Composer,align_to

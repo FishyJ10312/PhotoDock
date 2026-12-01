@@ -7,7 +7,7 @@ const globals=source.match(/^let state = .*$/m)[0];
 const selection=source.slice(source.indexOf('function studioSelectionBusy()'),source.indexOf('function studioSelectionAction('));
 const studio=source.slice(source.indexOf('function renderCanvas()'),source.indexOf("$('#compose-btn').onclick"));
 const clear=source.match(/^\$\('#clear-selection'\)\.onclick=.*$/m)[0];
-const version=source.match(/state\.version!=='([^']+)'/)[1];
+const version='0.4.62';
 
 function element(){
  const classes=new Set(),attrs={};

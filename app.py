@@ -30,6 +30,7 @@ from asset_relink import RelinkService
 from native_picker import NativeFolderPicker
 from receipt_history import day_groups, receipt_page
 import batch_report
+import asset_flags
 from xmp_sync import XmpSyncService
 from xmp_auto import AutoXmpService
 from desktop_runtime import DataRootLease, DesktopRuntime
@@ -89,6 +90,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('X-Frame-Options', 'DENY')
+            self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
             self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'")
             for key,value in (headers or {}).items(): self.send_header(key,str(value))
             self.end_headers()
@@ -127,9 +129,9 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             url = urlparse(self.path)
             path = url.path
             if path == '/':
-                html = (BASE / 'web/index.html').read_text().replace('__TOKEN__', token).replace('__DESIGN__', lib.config.get('design_preview', '') if lib.config.get('design_preview') in ('a','b','c') else '')
+                html = (BASE / 'web/index.html').read_text().replace('__TOKEN__', token).replace('__VERSION__', APP_VERSION)
                 self.send(html.encode(), content_type='text/html; charset=utf-8')
-            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/batch_report.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css', '/group_rescue.js'):
+            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/batch_report.js', '/database_backup.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css', '/group_rescue.js'):
                 self.file(BASE / 'web' / path[1:])
             elif path == '/api/xmp-sync/status':
                 try:self.send(xmp_sync.status({'id':parse_qs(url.query).get('id',[''])[0]}))
@@ -137,8 +139,6 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             elif path == '/api/assets/relink/status':
                 try:self.send(relink.status({'id':parse_qs(url.query).get('id',[''])[0]}))
                 except ValueError as error:self.send({'error':str(error)},400)
-            elif path == '/demo-sources.json' and lib.config.get('design_preview') in ('a','b','c'):
-                self.file(lib.root.parent/'public-photos'/'sources.json','application/json; charset=utf-8')
             elif path == '/api/state':
                 cfg = {k: v for k, v in lib.config.items() if k != 'password'}
                 from xmp_backup import summary as xmp_backup_summary
@@ -152,13 +152,14 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                            'composition_control_revision': getattr(composer, 'control_revision', None),
                            'storage_error': lib.storage_error,
                            'shutdown': lib.shutdown_status,
-                           'assets': lib.rows('SELECT assets.*'+NOTE_FIELDS+' FROM assets ORDER BY created DESC LIMIT 300'),
+                           'assets': lib.rows('SELECT assets.*'+NOTE_FIELDS+asset_flags.FLAG_FIELDS+' FROM assets ORDER BY created DESC LIMIT 300'),
                            'receipts': lib.rows('SELECT id,name,status,error,created FROM receipts ORDER BY created DESC LIMIT 30'),
                            'receipt_days': day_groups(lib),
                            'events': lib.rows('SELECT * FROM events ORDER BY id DESC LIMIT 30'),
                            'jobs': jobs,
                            'pending_count': lib.rows("SELECT (SELECT count(*) FROM receipts WHERE status IN ('queued','processing','error')) + (SELECT count(*) FROM assets WHERE backup IN ('pending','error')) n")[0]['n']+xmp_counts.get('pending',0)+xmp_counts.get('error',0),
                            'xmp_backups':xmp_counts,
+                           'database_backup': lib.database_backup_status(),
                            'counts': lib.rows("SELECT count(*) total,coalesce(sum(bytes),0) bytes,sum(backup='done') backed_up FROM assets")[0]})
             elif path == '/api/receipts':
                 query = parse_qs(url.query, keep_blank_values=True)
@@ -336,6 +337,10 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                         receiver.stop()
                         lib.event('无线接收已暂停')
                     self.send({'running': receiver.running})
+                elif url.path == '/api/credentials/regenerate':
+                    if receiver.running:
+                        raise ValueError('更换密码前请先暂停接收')
+                    self.send({'username': lib.config['username'], 'password': lib.regenerate_password()})
                 elif url.path == '/api/credentials':
                     self.send({'username': lib.config['username'], 'password': lib.config['password']})
                 elif url.path == '/api/settings':
@@ -360,8 +365,6 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                         request.update(name=body.get('name'), identity=body.get('identity'))
                     try:
                         result=lib._storage_process(request,5)
-                        if target=='relink' and lib.config.get('design_preview') in ('a','b','c'):
-                            result['favorites'].insert(0,{'name':'演示：已移动原片','path':str(lib.root/'Relocated originals')})
                         self.send(result)
                     except subprocess.TimeoutExpired:
                         if creating:
@@ -395,6 +398,8 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                     action=url.path.rsplit('/',1)[-1]
                     if action not in ('plan','status','apply','cancel','latest'):raise ValueError('无效的 XMP 操作')
                     self.send(getattr(xmp_sync,action)(body))
+                elif url.path == '/api/review/flag':
+                    self.send(asset_flags.set_flags(lib, body))
                 elif url.path == '/api/review/ratings':
                     self.send(set_ratings(lib,body))
                 elif url.path == '/api/review/image':
@@ -448,6 +453,8 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                     self.send(verifier.status(body))
                 elif url.path == '/api/reports/verify/cancel':
                     self.send(verifier.cancel(body))
+                elif url.path == '/api/library/db-backup':
+                    self.send(lib.database_backup())
                 elif url.path == '/api/retry':
                     lib.retry(); self.send({'ok': True})
                 elif url.path == '/api/brush-tracks':

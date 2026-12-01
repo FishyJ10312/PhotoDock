@@ -1,7 +1,7 @@
 """Deterministic generated shadows, texture and noise; no photographic data."""
 import hashlib,json,sys,tempfile
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));sys.path.insert(0,str(ROOT/'qa'))
+ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT));sys.path.insert(0,str(Path(__file__).resolve().parent))
 import numpy as np
 from imaging import linear,encode
 from stacking import TemporalStack

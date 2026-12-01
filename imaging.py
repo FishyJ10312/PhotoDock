@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageCms, ImageOps
 from pixels import srgb_image
 from core import digest
+from version import APP_VERSION
 from composition_control import CompositionControl, CompositionCancelled
 
 
@@ -379,7 +380,7 @@ class Composer:
         params = {'ids':list(ids),'mode':mode,'align':align,'preview':preview,
                   'format':'jpg' if preview or output_format == 'jpeg' else output_format,
                   'feather':feather,'roi':roi,'replacements':replacements,'protect_roi':protect_roi,'match_exposure':match_exposure,'inputs':assets,'fusion':fusion,'shadow_cleanup':shadow_cleanup,'remove_people':remove_people,'small_people':small_people,'preserve_motion':preserve_motion,'clean_roi':clean_roi,'detail_roi':detail_roi,
-                  'comparison_reference':'png_output','input_resampling':'linear_area_v1','version':'0.4.62'}
+                  'comparison_reference':'png_output','input_resampling':'linear_area_v1','version':APP_VERSION}
         if brush is not None:
             params['remove_brush'] = brush
             if tracking_record:
@@ -812,7 +813,7 @@ class Composer:
             profile = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
             options = {'format':'PNG'} if params['format']=='png' else {'format':'TIFF16'} if high_depth else {'format':'JPEG','quality':88 if params['preview'] else 97,'subsampling':0}
             recipe = dict(params, transforms=matrices, width=w, height=h,
-                          version='0.4.62', alignment_revision=self.alignment_revision,
+                          version=APP_VERSION, alignment_revision=self.alignment_revision,
                           color_space='sRGB',working_bits=32, input_bits=16 if high_depth else 8, output_bits=16 if high_depth else 8,
                           full_size=high_depth,
                           alignment=reports, fusion_report=fusion_report,

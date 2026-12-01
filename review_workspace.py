@@ -24,6 +24,8 @@ def initialize(db):
     initialize_auto(db)
     from named_drafts import initialize as initialize_named
     initialize_named(db)
+    from asset_flags import initialize as initialize_flags
+    initialize_flags(db)
 
 
 def valid_id(value):
@@ -33,7 +35,8 @@ def valid_id(value):
 def asset_info(lib, request):
     if not isinstance(request,dict) or set(request)!={'id'} or not valid_id(request['id']):
         raise ValueError('照片编号无效')
-    rows=lib.rows('SELECT id,name,kind,preview,bytes,captured'+NOTE_FIELDS+' FROM assets WHERE id=?',(request['id'],))
+    from asset_flags import FLAG_FIELDS
+    rows=lib.rows('SELECT id,name,kind,preview,bytes,captured'+NOTE_FIELDS+FLAG_FIELDS+' FROM assets WHERE id=?',(request['id'],))
     if not rows: raise ValueError('照片已不在资料库中')
     return rows[0]
 

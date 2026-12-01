@@ -16,7 +16,7 @@ from receiver import Receiver
 
 class LegacyFrontendTests(unittest.TestCase):
     def test_v0412_handler_serves_new_html_and_missing_controller_does_not_crash_bootstrap(self):
-        spec = importlib.util.spec_from_file_location('legacy_v0412_handler', ROOT / 'qa/app_baseline_v0412.py')
+        spec = importlib.util.spec_from_file_location('legacy_v0412_handler', ROOT / 'tests/baselines/app_baseline_v0412.py')
         legacy = importlib.util.module_from_spec(spec); spec.loader.exec_module(legacy)
         legacy.BASE = ROOT
         with tempfile.TemporaryDirectory() as temp:

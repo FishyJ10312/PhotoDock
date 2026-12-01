@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageCms
 from imaging import read_rgb
-from qa.resize_baseline_v041 import read_rgb as previous_read_rgb
+from tests.baselines.resize_baseline_v041 import read_rgb as previous_read_rgb
 
 
 class ResizeMemoryTests(unittest.TestCase):

@@ -34,6 +34,8 @@
    this.$('#review-pin').onclick=()=>this.pin();this.$('#review-single').onclick=()=>this.single();
    this.$('#review-retry').onclick=()=>{const a=this.sides[this.active].asset;if(a)this.request(this.active,a);};
    for(const button of this.root.querySelectorAll('[data-review-rating]'))button.onclick=()=>this.rate(Number(button.dataset.reviewRating));
+   for(const button of this.root.querySelectorAll('[data-review-flag]'))button.onclick=()=>this.mark({flag:button.dataset.reviewFlag});
+   for(const button of this.root.querySelectorAll('[data-review-label]'))button.onclick=()=>this.mark({label:button.dataset.reviewLabel});
    this.root.addEventListener('keydown',e=>this.key(e));
    this.root.addEventListener('close',()=>{this.serial++;this.queue={};for(const side of ['left','right'])this.release(side);this.options.onClose?.();const opener=this.opener?.isConnected?this.opener:doc.querySelector('[data-review-id="'+this.returnId+'"]');opener?.focus({preventScroll:true});});
   }
@@ -102,12 +104,26 @@
    try{const saved=await this.api('/api/review/rating',{id:a.id,rating,revision:a.rating_revision||0});
     for(const s of Object.values(this.sides))if(s.asset?.id===a.id)s.asset={...s.asset,...saved};
     this.rows=this.rows.map(row=>row.id===a.id?{...row,...saved}:row);this.options.onRating?.(saved);
-    if(this.root.open)this.status('「'+a.name+'」'+(rating?'已标记 '+rating+' 星':'已清除星级')+' · RAW 旁车自动保存，状态见下方提示');
+    if(this.root.open)this.status('「'+a.name+'」'+(rating?'已标记 '+rating+' 星':'已清除星级')+(a.kind==='raw'?' · RAW 旁车自动保存，状态见下方提示':' · 星级保存在 PhotoDock'));
    }catch(e){if(this.root.open)this.status(e.message||'星级未保存，请重试',true);}
+   finally{this.ratingPending.delete(a.id);this.controls();}
+  }
+  async mark(change){
+   const a=this.sides[this.active].asset;if(!a||!this.sides[this.active].infoReady||this.ratingPending.has(a.id))return;
+   if('label' in change&&change.label===(a.label||''))change={label:''};
+   this.ratingPending.add(a.id);this.controls();
+   try{const saved=await this.api('/api/review/flag',{id:a.id,...change,revision:a.flag_revision||0});
+    for(const s of Object.values(this.sides))if(s.asset?.id===a.id)s.asset={...s.asset,...saved};
+    this.rows=this.rows.map(row=>row.id===a.id?{...row,...saved}:row);this.options.onFlag?.(saved);
+    const names={pick:'已选中',reject:'已拒绝','':'已取消旗标'},labels={red:'红色',yellow:'黄色',green:'绿色',blue:'蓝色',purple:'紫色'};
+    if(this.root.open)this.status('「'+a.name+'」'+('flag' in change?names[saved.flag]:saved.label?'已标'+labels[saved.label]+'色标':'已清除色标')+' · 旗标与色标保存在 PhotoDock，不写入 XMP');
+   }catch(e){if(this.root.open)this.status(e.message||'标记未保存，请重试',true);}
    finally{this.ratingPending.delete(a.id);this.controls();}
   }
   controls(){
    const a=this.sides[this.active].asset;
+   for(const button of this.root.querySelectorAll('[data-review-flag]')){button.setAttribute('aria-pressed',String((a?.flag||'')===button.dataset.reviewFlag));button.disabled=!a||!this.sides[this.active].infoReady||this.ratingPending.has(a.id);}
+   for(const button of this.root.querySelectorAll('[data-review-label]')){button.setAttribute('aria-pressed',String((a?.label||'')===button.dataset.reviewLabel));button.disabled=!a||!this.sides[this.active].infoReady||this.ratingPending.has(a.id);}
    if(this.$('#review-auto-xmp')){this.$('#review-auto-xmp').dataset.xmpAsset=a?.id||'';this.$('#review-auto-xmp').dataset.xmpRating=String(a?.rating||0);this.$('#review-auto-retry').dataset.xmpAutoRetry=a?.id||'';this.options.onXmpStatus?.();}
    if(this.$('#review-relink'))this.$('#review-relink').hidden=!this.sides[this.active].failed;
    this.$('#review-title').textContent=this.comparing?'双图对比':'大图浏览';
@@ -128,6 +144,8 @@
    if(e.altKey||e.ctrlKey||e.metaKey||editing)return;
    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();this.move(e.key==='ArrowLeft'?-1:1);}
    else if(/^[0-5]$/.test(e.key)){e.preventDefault();this.rate(Number(e.key));}
+   else if(/^[6-9]$/.test(e.key)){e.preventDefault();this.mark({label:['red','yellow','green','blue'][Number(e.key)-6]});}
+   else if(['p','x','u'].includes(e.key.toLowerCase())){e.preventDefault();this.mark({flag:{p:'pick',x:'reject',u:''}[e.key.toLowerCase()]});}
    else if(e.key.toLowerCase()==='z'){e.preventDefault();this.setZoom(this.zoom==='100'?'fit':'100');}
    else if(e.key.toLowerCase()==='c'){e.preventDefault();this.pin();}
   }

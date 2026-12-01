@@ -1,30 +1,18 @@
-/* B is the live workspace. Only the server's explicit demo setting enables
- * sample selection, draft restoration, variant links and hardware restrictions. */
+/* B (graphite darkroom) is the only workspace design. */
 (function(){
  'use strict';
- const root=document.documentElement,declared=root.dataset.design;
- const isPreview=['a','b','c'].includes(declared),variant=isPreview?declared:'b';
- root.dataset.design=variant;root.dataset.designPreview=String(isPreview);
- root.classList.add('design-preview');if(!isPreview)root.classList.add('workspace-live');
- const $=s=>document.querySelector(s),names={a:'银灰照片库',b:'石墨暗房',c:'收片工作台'};
- document.title='PhotoDock · '+(isPreview?variant.toUpperCase()+' ':'')+names[variant];
- document.querySelector('meta[name="color-scheme"]')?.setAttribute('content',variant==='b'?'dark':'light');
+ const root=document.documentElement;
+ root.dataset.design='b';root.dataset.designPreview='false';
+ root.classList.add('design-preview','workspace-live');
+ const $=s=>document.querySelector(s);
+ document.title='PhotoDock · 石墨暗房';
  const icons={inbox:'inbox',imports:'download',library:'images',studio:'sliders-horizontal',settings:'settings'};
  const svg=name=>'<svg class="pd-icon" aria-hidden="true"><use href="/ui-icons.svg#'+name+'"></use></svg>';
  for(const button of document.querySelectorAll('[data-view]')){const old=button.querySelector('svg');if(old)old.outerHTML=svg(icons[button.dataset.view]);}
  $('.sidebar-label').textContent='你的工作空间';$('.brand small').textContent='摄影工作台';
- $('.sidebar-bottom b').textContent='v0.4.62';
- if(isPreview){
- const mode=document.createElement('div');mode.className='design-direction';mode.innerHTML='<b>方案 '+variant.toUpperCase()+'</b><span>'+names[variant]+'</span>';
- $('.sidebar .brand').after(mode);
- const badge=$('.local-badge');badge.textContent='独立演示资料库';
- const switcher=document.createElement('nav');switcher.className='design-switcher';switcher.setAttribute('aria-label','切换设计方案');
- for(const [i,v] of [...'abc'].entries()){const a=document.createElement('a');a.href='http://127.0.0.1:'+(8767+i)+'/';a.textContent=v.toUpperCase();a.title=names[v];if(v===variant)a.setAttribute('aria-current','true');switcher.append(a);}
- $('.topbar>div').prepend(switcher);
- }
+ $('.sidebar-bottom b').textContent='v'+(document.querySelector('meta[name="photodock-version"]')?.content||'');
  const queue=document.createElement('button');queue.type='button';queue.id='design-queue-open';queue.className='text-btn';queue.innerHTML=svg('inbox')+'<span>收件队列</span>';$('.topbar>div').append(queue);
  $('#help-btn').textContent='相机连接';
- if(isPreview){const sourceNote=document.createElement('p');sourceNote.className='design-source-note';sourceNote.innerHTML='交互预览 · 12 张公开照片 · <a href="/demo-sources.json" target="_blank">素材来源</a>';$('main').append(sourceNote);}
  const library=$('#library-view');
  const contact=document.createElement('div');contact.className='design-contact-sheet';const content=document.createElement('div');content.className='design-library-content';
  const grid=$('#library-grid');let node=$('.library-list-head');
@@ -35,7 +23,26 @@
  content.append(inspector);let current=null,ratingBusy=false,previewKey='',detailEpoch=0;
  const detailCache=new Map();
  const toggle=document.createElement('button');toggle.type='button';toggle.className='text-btn';toggle.id='design-inspector-toggle';toggle.innerHTML=svg('panel-right-open')+'详情';toggle.setAttribute('aria-expanded','true');$('.library-list-head>div:last-child').append(toggle);
- const xmpHistory=document.createElement('button');xmpHistory.type='button';xmpHistory.id='xmp-history-open';xmpHistory.className='text-btn';xmpHistory.textContent='高级 XMP 检查';xmpHistory.onclick=()=>xmpSync?.history();$('.library-list-head>div:last-child').append(xmpHistory);
+ // One XMP entry: the status strip's button refreshes auto-save state and opens the sync record dialog.
+ {const xmpEntry=$('#xmp-auto-refresh');if(xmpEntry){xmpEntry.textContent='XMP 状态';xmpEntry.setAttribute('aria-haspopup','dialog');xmpEntry.addEventListener('click',()=>{if(typeof xmpSync!=='undefined')xmpSync?.history();});}}
+ // Grid / filmstrip layout with an adjustable thumbnail size; a per-viewer convenience only.
+ const libraryView=$('#library-view'),layout=document.createElement('div');layout.className='library-layout-controls';
+ layout.innerHTML='<div role="group" aria-label="照片库排列"><button type="button" class="text-btn" data-library-layout="strip" aria-pressed="true">胶片条</button><button type="button" class="text-btn" data-library-layout="grid" aria-pressed="false">网格</button></div><label class="library-thumb-size" hidden>缩略图<input id="library-thumb-size" type="range" min="120" max="320" step="20" value="180"></label>';
+ const remember=(k,v)=>{try{localStorage.setItem('photodock:'+k,v);}catch(e){}},recall=k=>{try{return localStorage.getItem('photodock:'+k);}catch(e){return null;}};
+ function applyLayout(mode,size){
+  libraryView.classList.toggle('library-grid-mode',mode==='grid');
+  for(const b of layout.querySelectorAll('[data-library-layout]'))b.setAttribute('aria-pressed',String(b.dataset.libraryLayout===mode));
+  layout.querySelector('.library-thumb-size').hidden=mode!=='grid';
+  const value=Math.max(120,Math.min(320,Number(size)||180));layout.querySelector('input').value=String(value);libraryView.style.setProperty('--library-thumb',value+'px');
+ }
+ for(const b of layout.querySelectorAll('[data-library-layout]'))b.onclick=()=>{remember('library-layout',b.dataset.libraryLayout);applyLayout(b.dataset.libraryLayout,layout.querySelector('input').value);};
+ layout.querySelector('input').oninput=e=>{remember('library-thumb',e.target.value);applyLayout('grid',e.target.value);};
+ applyLayout(recall('library-layout')==='grid'?'grid':'strip',recall('library-thumb'));
+ // Maintenance actions sit behind one "更多" menu instead of the main toolbar.
+ const more=document.createElement('details');more.className='library-more';more.innerHTML='<summary class="text-btn">更多</summary><div class="library-more-menu" role="group" aria-label="更多照片库操作"></div>';
+ const relinkButton=$('#library-relink');if(relinkButton){relinkButton.classList.remove('button','secondary');relinkButton.classList.add('text-btn');more.querySelector('.library-more-menu').append(relinkButton);}
+ more.addEventListener('click',e=>{if(e.target.closest('.library-more-menu button'))more.open=false;});
+ $('.library-list-head>div:last-child').append(layout,more);
  const collapse=()=>{const closed=content.classList.toggle('inspector-collapsed');toggle.setAttribute('aria-expanded',String(!closed));};toggle.onclick=collapse;$('#design-inspector-close').onclick=collapse;
  const stars=$('.design-stars');
  for(let rating=1;rating<=5;rating++){
@@ -71,7 +78,7 @@
   }
   current=asset||null;
   const stage=$('.design-preview-image'),image=stage.querySelector('img'),placeholder=stage.querySelector('.design-preview-placeholder');
-  $('#design-auto-xmp').dataset.xmpAsset=asset?.id||'';$('#design-auto-xmp').dataset.xmpRating=String(asset?.rating||0);$('#design-auto-retry').dataset.xmpAutoRetry=asset?.id||'';autoXmp?.paint();
+  {const x=$('#design-auto-xmp');if(asset&&asset.kind!=='raw'){delete x.dataset.xmpAsset;x.textContent='星级保存在 PhotoDock';x.dataset.xmpState='local';}else{x.dataset.xmpAsset=asset?.id||'';x.dataset.xmpRating=String(asset?.rating||0);}}$('#design-auto-retry').dataset.xmpAutoRetry=asset?.id||'';autoXmp?.paint();
   stage.disabled=!asset;$('#design-file-xmp').disabled=!asset||ratingBusy;$('#design-file-info').disabled=!asset;$('#design-file-relink').disabled=!asset;
   for(const b of stars.children){b.disabled=!asset||ratingBusy;b.setAttribute('aria-pressed',String(!!asset&&Number(b.dataset.designRating)<=(asset.rating||0)));}
   if(!asset){
@@ -108,18 +115,12 @@
  $('.design-preview-image').onclick=e=>{if(!current)return;if(current.kind==='video'){assetDetails.open(current.id,e.currentTarget);return;}reviewFromLibrary=true;reviewViewer.open(current.id,libraryBrowser.rows,e.currentTarget);};
  $('#design-file-xmp').onclick=()=>{if(current&&!ratingBusy)xmpSync?.open([current]);};
  $('#design-file-info').onclick=e=>{if(current)assetDetails.open(current.id,e.currentTarget);};$('#design-file-relink').onclick=e=>{if(current)relinkControls.open([current.id],e.currentTarget);};
- if(variant==='c'){
-  const batches=document.createElement('div');batches.className='design-batches';batches.innerHTML='<div><span class="design-section-caption">最近拍摄批次</span><h2>先归位，再创作。</h2><p>原片已归档到本机。连接 NAS 后，再建立一份副本。</p></div>';
-  for(const [date,count,label] of [['2026-11-12',4,'山野与湖泊'],['2026-11-11',4,'沿途的光'],['2026-11-10',4,'城市漫步']]){const b=document.createElement('button');b.type='button';b.innerHTML=svg('folder')+'<span><b>'+label+'</b><small>'+date+' · '+count+' 张</small></span>'+svg('chevron-right');b.onclick=()=>{libraryBrowser.setDraft({name:'',kind:'all',start:date,end:date});libraryBrowser.load(libraryBrowser.draft());};batches.append(b);}
-  $('#library-filters').before(batches);
- }
  function syncStorage(){} // Storage is edited by the shared draft controller.
  for(const id of ['help-btn','connection-btn'])$('#'+id).onclick=()=>{showView('settings');const connection=$('#storage-connection');connection.open=true;connection.scrollIntoView({block:'start',behavior:'auto'});};
  const tools=$('.studio-tools'),canvas=$('.studio-canvas');tools.classList.add('design-studio-tools');canvas.classList.add('design-studio-canvas');
- if(variant==='b'){tools.before(canvas);const help=document.createElement('details');help.className='design-canvas-notes';const summary=document.createElement('summary');summary.textContent='矩形选区与选片说明';help.append(summary);$('#roi-caption').before(help);for(const id of ['roi-caption','center-roi','studio-selection-note'])help.append($('#'+id));}
+ {tools.before(canvas);const help=document.createElement('details');help.className='design-canvas-notes';const summary=document.createElement('summary');summary.textContent='矩形选区与选片说明';help.append(summary);$('#roi-caption').before(help);for(const id of ['roi-caption','center-roi','studio-selection-note'])help.append($('#'+id));}
  const strip=$('#selected-strip'),film=document.createElement('div');film.className='design-filmstrip';film.innerHTML='<div class="design-filmstrip-caption"><b>本次选片</b><span>第一张为主图 · 可调整顺序</span></div>';strip.before(film);film.append(strip);
- if(isPreview){const studioNote=document.createElement('p');studioNote.className='design-studio-context';studioNote.textContent='公开照片用于体验选片、放大和涂选；这些不同场景的照片不作为连拍合成评测。';$('#studio-view .heading').after(studioNote);}
- const queueDialog=document.createElement('dialog');queueDialog.id='design-queue';queueDialog.setAttribute('aria-labelledby','design-queue-title');queueDialog.innerHTML='<div class="relink-heading"><div><span class="relink-kicker">'+(isPreview?'公开演示资料库':'本机接收记录')+'</span><h2 id="design-queue-title">收件队列</h2><p>按接收日期汇总最近 7 个有记录的日期，展开查看文件。归档总数不代表整张卡已备份。</p></div><button type="button" id="design-queue-close" class="button secondary">关闭</button></div><div class="design-queue-summary"><span>'+svg('hard-drive')+'已归档 <b id="workspace-queue-total">—</b></span><span>'+svg('cloud')+'NAS 原片副本 <b id="workspace-queue-backup">—</b></span><span>待处理 / 重试 <b id="workspace-queue-pending">—</b></span></div><div class="design-queue-toolbar"><p id="workspace-queue-status" role="status">正在读取…</p><button type="button" id="workspace-queue-refresh" class="text-btn">刷新队列</button></div><div id="design-queue-rows"></div><button type="button" id="design-queue-relink" class="button secondary">'+svg('link')+'重新关联丢失原片</button>';
+ const queueDialog=document.createElement('dialog');queueDialog.id='design-queue';queueDialog.setAttribute('aria-labelledby','design-queue-title');queueDialog.innerHTML='<div class="relink-heading"><div><span class="relink-kicker">'+'本机接收记录'+'</span><h2 id="design-queue-title">收件队列</h2><p>按接收日期汇总最近 7 个有记录的日期，展开查看文件。归档总数不代表整张卡已备份。</p></div><button type="button" id="design-queue-close" class="button secondary">关闭</button></div><div class="design-queue-summary"><span>'+svg('hard-drive')+'已归档 <b id="workspace-queue-total">—</b></span><span>'+svg('cloud')+'NAS 原片副本 <b id="workspace-queue-backup">—</b></span><span>待处理 / 重试 <b id="workspace-queue-pending">—</b></span></div><div class="design-queue-toolbar"><p id="workspace-queue-status" role="status">正在读取…</p><button type="button" id="workspace-queue-refresh" class="text-btn">刷新队列</button></div><div id="design-queue-rows"></div><button type="button" id="design-queue-relink" class="button secondary">'+svg('link')+'重新关联丢失原片</button>';
  document.body.append(queueDialog);$('#design-queue-close').onclick=()=>queueDialog.close();$('#design-queue-relink').onclick=e=>relinkControls.open(null,e.currentTarget);
  let queueEpoch=0,queueTimer=null;
  function paintQueue(s){
@@ -189,17 +190,9 @@
  queue.onclick=()=>openQueue();document.addEventListener('photodock:receiptday',event=>openQueue(event.detail.day));
  $('#workspace-queue-refresh').onclick=async()=>{++dayEpoch;dayCache.clear();await loadQueue();for(const el of $('#design-queue-rows').querySelectorAll('.receipt-day[open]'))loadDay(el.dataset.day);};
  queueDialog.addEventListener('close',()=>{++queueEpoch;++dayEpoch;dayCache.clear();clearInterval(queueTimer);for(const el of $('#design-queue-rows').querySelectorAll('.receipt-day'))el.open=false;$('#workspace-queue-refresh').disabled=false;queue.focus({preventScroll:true});});
- if(variant==='c'){const dock=document.createElement('div');dock.className='design-transfer-dock';dock.innerHTML='<span>'+svg('circle-check')+'本机归档 12 / 12</span><span>'+svg('cloud')+'NAS 待连接</span><button type="button" class="text-btn">查看收件队列 →</button>';dock.querySelector('button').onclick=()=>queue.click();document.body.append(dock);}
- // A demo must never start hardware discovery by itself.
- if(isPreview){$('#receiver-toggle').disabled=true;$('#receiver-toggle').textContent='演示资料库 · 无线接收未开启';}
  async function ready(){
   if(!state||!draftManager?.ready){setTimeout(ready,100);return;}
-  syncInspector();syncStorage();if(!isPreview)return;
-  const hadDraft=!!draftManager.pending;if(hadDraft&&!draftManager.pending.issues?.length)await draftManager.restore();
-  inspect([...state.assets].sort((a,b)=>a.id.localeCompare(b.id))[0]);
-  const requested=new URL(location.href).searchParams.get('view');const page=['library','studio','settings','inbox','imports'].includes(requested)?requested:variant==='b'?'studio':'library';
-  if(!selected.length&&!hadDraft&&!draftManager.pending)changeSelection([...state.assets].filter(a=>Number.parseInt(a.id,16)<=5).sort((a,b)=>a.id.localeCompare(b.id)).map(a=>a.id));
-  showView(page);
+  syncInspector();syncStorage();
  }
  ready();
 })();

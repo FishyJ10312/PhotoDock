@@ -1,7 +1,7 @@
 """Generated ambiguous-color evidence and unchanged normal fusion controls."""
 import json,sys,tempfile,time
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));sys.path.insert(0,str(ROOT/'qa'))
+ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT));sys.path.insert(0,str(Path(__file__).resolve().parent))
 import numpy as np
 from stacking import TemporalStack
 from fusion_baseline_v045 import TemporalStack as Previous
