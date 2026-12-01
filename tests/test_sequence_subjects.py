@@ -95,6 +95,23 @@ class SubjectTests(Scenes):
         self.assertEqual(int((without & shade).sum()), 0)
         self.assertGreaterEqual(self.share('shadow', 1, 12, synthetic.MAIN, shadows=False), .98)
 
+    def test_sunlit_shadow_turned_blue_by_the_sky_still_follows_its_subject(self):
+        frames, shades = [], []
+        floor = round(SIZE[0] * .78)
+        for frame, label in zip(self.frames['single'], self.scene['single']['labels']):
+            xs = np.nonzero(label == synthetic.MAIN)[1]
+            shade = np.zeros(SIZE, np.uint8)
+            cv2.ellipse(shade, (round(xs.mean()), floor + 6), (22, 4), 0, 0, 360, 1, -1)
+            frame = frame.copy()
+            frame[shade > 0] *= np.array([.17, .2, .29], np.float32)     # sunlight gone, blue sky left
+            frames.append(frame)
+            shades.append(shade > 0)
+        subjects = Subjects(analyse(frames))
+        self.assertEqual([(s['parts'], s['shadow_parts']) for s in subjects.listing()], [(1, 1)])
+        # Mid-jump the subject is far above its shadow; the moment still carries it.
+        self.assertGreaterEqual((subjects.mask(1, 12) & shades[12]).sum() / shades[12].sum(), .95)
+        self.assertEqual(int((subjects.mask(1, 12, shadows=False) & shades[12]).sum()), 0)
+
     def test_shadow_touching_the_subject_is_cut_at_the_pixel_level(self):
         frames, labels = [], []
         for frame, label in zip(self.scene['single']['frames'], self.scene['single']['labels']):
@@ -168,14 +185,14 @@ class WarningTests(Scenes):
         chosen = engine.pick_frames(subjects.moments([1]), 5)
         self.assertEqual(len(chosen), 2)        # on the ground and in the air; more would overlap
 
-    def test_subject_that_only_appears_mid_burst_inside_the_picture_is_flagged(self):
+    def test_subject_that_only_appears_mid_burst_is_not_flagged_when_nothing_stays_behind(self):
         frames = list(self.frames['single'])
         clean = linear(self.scene['single']['clean'])
-        for frame in range(8):          # it was not there, then it is: it cannot have walked in
+        for frame in range(8):
             frames[frame] = clean
         subjects = Subjects(analyse(frames))
         self.assertEqual(subjects.listing()[0]['frames'][0], 8)
-        self.assertEqual(subjects.warnings(1), ['plate_holes'])
+        self.assertEqual(subjects.warnings(1), [])
 
     def test_nothing_that_travels_is_refused_with_advice(self):
         rng = np.random.default_rng(5)

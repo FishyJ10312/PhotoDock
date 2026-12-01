@@ -78,6 +78,10 @@ def compose(source, target, count=5, align=False, later_on_top=True, empty=False
             raise ValueError('要保留的主体不在识别结果里')
         chosen = engine.pick_frames(subjects.moments(keep, shadows), count)
         kept = subjects.masks(keep, shadows)
+        result['report']['moments'] = {'requested': count, 'found': len(chosen),
+                                       'largest_overlap': round(engine.crowding(kept, chosen), 4)}
+        if result['report']['moments']['largest_overlap'] > engine.OVERLAP_MAX:
+            result['warnings'].append('moments_overlap')
         render = engine.SequenceRender(size + (3,), analysis.masks, {i: kept[i] for i in chosen},
                                        analysis.plate, gains=analysis.gains, later_on_top=later_on_top)
         for index, (pixels, valid, _) in enumerate(load(paths, size, align)):
@@ -103,7 +107,7 @@ def compose(source, target, count=5, align=False, later_on_top=True, empty=False
     except ValueError as error:   # alignment and input errors already carry a message for the photographer
         result.update(status='refused', code='error', message=str(error))
     if analysis is not None:
-        result['warnings'] = list(analysis.warnings)
+        result['warnings'] = list(analysis.warnings) + result['warnings']
     if subjects is not None:
         chosen_subject = result['subjects'][0]['id'] if result.get('instances') else None
         result['warnings'] += [w for w in subjects.warnings(chosen_subject) if w not in result['warnings']]

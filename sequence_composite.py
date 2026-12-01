@@ -23,12 +23,15 @@ MIN_FRAMES, MAX_FRAMES = 5, 60
 ANALYSIS_SIDE = 1600
 CONTESTED_SHARE = .35       # foreground in this share of frames: the background there was not really seen
 MOVING_CAMERA_SHARE = .3    # median share of a frame that differs from the plate before we call it camera motion
-OVERLAP_MAX = .15           # neighbouring moments may share this much of the smaller one
+OVERLAP_MAX = .15           # moments that share at most this much of the smaller one count as separate
+OVERLAP_CROWDED = .4        # the most two moments may share when the requested number does not fit otherwise
 DIFFERENCE_FLOOR = 6.       # sRGB codes; below this a difference is noise or compression
 UNSTABLE_CODES = 5.         # typical difference from the plate above this: the background itself is changing
 FLICKER_FACTOR = 3.         # a pixel must differ by this many times its usual flicker to count as foreground
+NOISE_FACTOR = 3.           # a difference must exceed this many times the frame's typical one
 SHADOW_RANGE = (.1, .92)    # brightness relative to the plate that can be a cast shadow
-SHADOW_TINT = .2            # largest change of colour balance a shadow may show
+SHADOW_TINT = .2            # largest change of colour balance a shadow may show ...
+SHADOW_SKY = (.3, .6)       # ... plus this much less red and more blue: a shadow in sunlight is lit by the sky
 
 
 class SequenceRefused(ValueError):
@@ -61,7 +64,7 @@ def foreground_mask(difference, valid, flicker=None):
     if not measured.size:
         return np.zeros(valid.shape, bool), 0.
     typical = float(np.median(measured))
-    low = max(DIFFERENCE_FLOOR, 4 * 1.4826 * typical)
+    low = max(DIFFERENCE_FLOOR, NOISE_FACTOR * typical)
     if flicker is not None:
         low = np.maximum(low, FLICKER_FACTOR * flicker)
     weak = ((difference > low) & valid).astype(np.uint8)
@@ -81,9 +84,11 @@ def shadow_like(frame, plate, mask):
     weights = np.array([.2126, .7152, .0722], np.float32)
     ratio = (frame @ weights) / (plate @ weights + 1e-4)
     result = mask & (ratio > SHADOW_RANGE[0]) & (ratio < SHADOW_RANGE[1])
-    for channel in range(3):
+    limits = ((1 - SHADOW_TINT - SHADOW_SKY[0], 1 + SHADOW_TINT), (1 - SHADOW_TINT, 1 + SHADOW_TINT),
+              (1 - SHADOW_TINT, 1 + SHADOW_TINT + SHADOW_SKY[1]))
+    for channel, (low, high) in enumerate(limits):
         relative = frame[..., channel] / (plate[..., channel] + 1e-4) / np.maximum(ratio, 1e-4)
-        result &= np.abs(relative - 1) < SHADOW_TINT
+        result &= (relative > low) & (relative < high)
     return result
 
 
@@ -125,13 +130,20 @@ def touches_border(mask):
     return bool(mask[0].any() or mask[-1].any() or mask[:, 0].any() or mask[:, -1].any())
 
 
+def _clear(masks, chosen, limit):
+    return all(overlap(masks[a], masks[b]) <= limit for position, a in enumerate(chosen) for b in chosen[position + 1:])
+
+
 def pick_frames(masks, count):
-    """Frames whose subject positions are evenly spaced along its path and barely overlap.
+    """Frames whose subject positions are evenly spaced along its path.
 
     masks: one boolean mask (or None) per frame. Moments cut off by the picture
-    edge are skipped when enough whole ones exist. Fewer moments are returned
-    when `count` of them would overlap one another; with fewer than two the subject has not
-    travelled far enough for a sequence and SequenceRefused is raised.
+    edge are skipped when enough whole ones exist. The requested number comes
+    first: moments that barely overlap if they fit, moments that overlap up to
+    OVERLAP_CROWDED otherwise (the later one covers the earlier), and only then
+    fewer moments. Every pair is checked, not only neighbours, so a path that
+    comes back does not put two moments on one spot. With fewer than two the
+    subject's positions cannot be told apart and SequenceRefused is raised.
     """
     if type(count) is not int or not 2 <= count <= MAX_FRAMES:
         raise ValueError('瞬间数量须在 2–%d 之间' % MAX_FRAMES)
@@ -140,6 +152,9 @@ def pick_frames(masks, count):
     candidates = whole if len(whole) >= 3 else present
     if len(candidates) >= 2:
         centres = np.array([centroid(masks[i]) for i in candidates])
+        if len(centres) >= 3:   # a mask that gains or loses a piece for one frame must not count as travel
+            padded = np.concatenate([centres[:1], centres, centres[-1:]])
+            centres = np.median(np.stack([padded[:-2], padded[1:-1], padded[2:]]), axis=0)
         along = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(centres, axis=0), axis=1))])
         for wanted in range(min(count, len(candidates)), 1, -1):
             chosen = []
@@ -147,21 +162,28 @@ def pick_frames(masks, count):
                 frame = candidates[int(np.abs(along - target).argmin())]
                 if frame not in chosen:
                     chosen.append(frame)
-            # Every pair, not only neighbours: a path that comes back would put two moments on one spot.
-            if len(chosen) == wanted and all(overlap(masks[a], masks[b]) <= OVERLAP_MAX
-                                             for position, a in enumerate(chosen) for b in chosen[position + 1:]):
-                return chosen
+            for limit in (OVERLAP_MAX, OVERLAP_CROWDED):
+                if len(chosen) == wanted and _clear(masks, chosen, limit):
+                    return chosen
         # The path doubles back (a jump on the spot, a half-pipe): keep, in time order, what stays clear of the rest.
-        chosen = []
-        for frame in candidates:
-            if all(overlap(masks[frame], masks[kept]) <= OVERLAP_MAX for kept in chosen):
-                chosen.append(frame)
-        if len(chosen) >= 2:
-            if len(chosen) > count:
-                chosen = [chosen[round(position)] for position in np.linspace(0, len(chosen) - 1, count)]
-            return chosen
-    raise SequenceRefused('little_motion', '主体在画面里移动的距离太小，排不开两个互不重叠的瞬间。'
+        for limit in (OVERLAP_MAX, OVERLAP_CROWDED):
+            chosen = []
+            for frame in candidates:
+                if _clear(masks, chosen + [frame], limit):
+                    chosen.append(frame)
+            if len(chosen) >= 2:
+                if len(chosen) > count:
+                    chosen = [chosen[round(position)] for position in np.linspace(0, len(chosen) - 1, count)]
+                return chosen
+    raise SequenceRefused('little_motion', '主体的各个瞬间几乎叠在同一个位置，排不开两个能分清的瞬间。'
+                          '常见原因是主体移动的距离相对它在画面里的大小太小，或者正对着镜头运动。'
                           '请选择主体横穿画面的连拍；原地动作可以补拍一张空场后再试。')
+
+
+def crowding(masks, chosen):
+    """Largest share any two chosen moments have in common."""
+    return max([overlap(masks[a], masks[b]) for position, a in enumerate(chosen) for b in chosen[position + 1:]],
+               default=0.)
 
 
 class SequenceAnalysis:

@@ -25,12 +25,11 @@ MOVER_DIRECT = .35      # span / path length; random flicker wanders without get
 PART_AREA = .35         # a part that is not a shadow is at most this share of its subject
 PART_SLACK = 1.         # ... and its place relative to the subject changes by at most this many body sizes
 SHADOW_REACH = 4.       # body sizes a shadow may be away from its subject (a jump lifts the subject off it)
-PART_DRIFT = .6         # relative motion of a part or shadow, as a share of the subject's own motion
+SHADOW_ALONG = .25      # share of the subject's displacement its shadow makes in the same direction
+PART_DRIFT = .6         # relative motion of a part, as a share of the subject's own motion
 SHADOW_PART = .6        # share of shadow-like pixels that makes a region a shadow
 GHOST_FRAMES = .2       # a still region seen in this share of frames is where something stood in the plate
 GHOST_AREA = .3         # ... if it is at least this share of the subject's size
-EDGE_FRAMES = 2         # a subject first or last seen this far inside the burst, away from the picture edge,
-                        # was standing in the plate before it moved (or after it stopped)
 PERSON_SHARE = .5       # a mover the person model covers this much is listed before every mover it does not
 
 
@@ -38,12 +37,16 @@ def _size(region):
     return math.sqrt(region['area'])
 
 
-def _cost(prior, region, predicted, gap, speed_known):
+def _cost(prior, region, predicted, gap, speed_known, loose=False):
+    """How badly a region continues a track, or None when it cannot. loose: for picking a lost track up again,
+    when the region may have changed a lot (half hidden, or merged with something for a while)."""
     scale = math.sqrt(max(prior['area'], region['area']))
     ratio = max(prior['area'], region['area']) / min(prior['area'], region['area'])
     distance = math.dist(region['centre'], predicted)
     colour = max(abs(a - b) for a, b in zip(prior['colour'], region['colour']))
-    if ratio > AREA_RATIO or colour > COLOUR_LIMIT or distance > (REACH_PREDICTED if speed_known else REACH) * scale * gap:
+    slack = 2 if loose else 1
+    reach = REACH if loose or not speed_known else REACH_PREDICTED
+    if ratio > AREA_RATIO * slack or colour > COLOUR_LIMIT * slack or distance > reach * scale * gap:
         return None
     return distance / scale + math.log(ratio) + colour / 60
 
@@ -100,7 +103,7 @@ def _stitch(tracks, order):
                 gap = order[b['frames'][0]] - order[a['frames'][-1]]
                 if b is a or id(b) in gone or not 1 <= gap <= STITCH_GAP:
                     continue
-                cost = _cost(last, b['obs'][b['frames'][0]], np.add(last['centre'], velocity * gap), 1, True)
+                cost = _cost(last, b['obs'][b['frames'][0]], np.add(last['centre'], velocity * gap), 1, True, loose=True)
                 if cost is not None and (best is None or cost < best[0]):
                     best = (cost, b)
             if best is None:
@@ -135,12 +138,16 @@ def _travels_with(part, subject):
     offsets = theirs - ours
     own = float(np.linalg.norm(np.diff(ours, axis=0), axis=1).sum())
     relative = float(np.linalg.norm(np.diff(offsets, axis=0), axis=1).sum())
-    if own < subject['size'] or relative > PART_DRIFT * own:    # it has to come along, not just be near
+    if own < subject['size']:    # it has to come along, not just be near
         return False
     if part['shadow'] < SHADOW_PART:    # gear: small, and it keeps its place beside the subject
         slack = float(np.linalg.norm(offsets.max(axis=0) - offsets.min(axis=0)))
-        return part['area'] <= PART_AREA * subject['area'] and slack <= PART_SLACK * subject['size']
-    return float(np.median(np.linalg.norm(offsets, axis=1))) <= SHADOW_REACH * subject['size']
+        return (relative <= PART_DRIFT * own and part['area'] <= PART_AREA * subject['area']
+                and slack <= PART_SLACK * subject['size'])
+    # A shadow stays on the ground while the subject leaves it, so only its heading has to agree.
+    net = ours[-1] - ours[0]
+    along = float(np.dot(theirs[-1] - theirs[0], net)) / max(float(np.dot(net, net)), 1e-6)
+    return along >= SHADOW_ALONG and float(np.median(np.linalg.norm(offsets, axis=1))) <= SHADOW_REACH * subject['size']
 
 
 class Subjects:
@@ -181,6 +188,9 @@ class Subjects:
         return [{'id': sid, 'name': '', 'default': sid == 1, 'frames': sorted(group[0]['frames']),
                  'person_share': None if group[0]['person'] is None else round(group[0]['person'], 3),
                  'merged_frames': self.merged(sid),
+                 'ghosts': [{'frames': len(t['frames']), 'area': round(t['area']),
+                             'centre': [round(float(v)) for v in np.median(t['centres'], axis=0)]}
+                            for t in self._ghosts(group[0])],
                  'travel_px': round(group[0]['span'], 1), 'size_px': round(group[0]['size'], 1),
                  'parts': len(group) - 1, 'shadow_parts': sum(t['shadow'] >= SHADOW_PART for t in group[1:])}
                 for sid, group in self.groups.items()]
@@ -214,11 +224,6 @@ class Subjects:
     def _ghosts(self, main):
         return [t for t in self.stills if len(t['frames']) >= max(2, GHOST_FRAMES * len(self.used))
                 and t['area'] >= GHOST_AREA * main['area'] and self._near_path(t, main)]
-
-    def _appears_inside(self, main):
-        first, last = main['frames'][0], main['frames'][-1]
-        return (self.used.index(first) >= EDGE_FRAMES and not main['obs'][first]['edge']
-                or len(self.used) - 1 - self.used.index(last) >= EDGE_FRAMES and not main['obs'][last]['edge'])
 
     def moments(self, sids, shadows=True):
         """masks() for choosing the moments to paste: frames where a subject is merged with something are left out."""
@@ -283,8 +288,7 @@ class Subjects:
     def warnings(self, sid=None):
         """plate_holes when the background plate probably still shows something that stood in it.
 
-        With a subject: it stood where it later moved (a region stays behind on its
-        path), or it comes into being in the middle of the picture. Without one:
+        With a subject: a sizeable region stays behind on its path. Without one:
         any sizeable region that stays put. An empty-scene plate has no such holes.
         """
         if self.analysis.empty_used:
@@ -295,7 +299,7 @@ class Subjects:
                         for t in self.stills)
         else:
             main = self.groups[sid][0]
-            found = bool(self._ghosts(main)) or self._appears_inside(main)
+            found = bool(self._ghosts(main))
         return ['plate_holes'] if found else []
 
     @staticmethod

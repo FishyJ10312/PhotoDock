@@ -180,9 +180,29 @@ class PickTests(Scenes):
     def test_fewer_moments_when_the_requested_number_would_overlap(self):
         chosen = engine.pick_frames(self.single.masks, 24)
         self.assertLess(len(chosen), 24)
-        self.assertGreaterEqual(len(chosen), 5)
-        for a, b in zip(chosen, chosen[1:]):
-            self.assertLessEqual(engine.overlap(self.single.masks[a], self.single.masks[b]), engine.OVERLAP_MAX)
+        self.assertGreater(len(chosen), 5)
+        self.assertLessEqual(engine.crowding(self.single.masks, chosen), engine.OVERLAP_CROWDED)
+
+    def test_requested_number_comes_before_keeping_moments_apart(self):
+        masks = []
+        for x in range(0, 80, 5):       # 20 wide, 75 of travel: four fit side by side, five have to overlap a little
+            mask = np.zeros((60, 140), bool)
+            mask[20:40, 10 + x:30 + x] = True
+            masks.append(mask)
+        four, five = engine.pick_frames(masks, 4), engine.pick_frames(masks, 5)
+        self.assertEqual((len(four), len(five)), (4, 5))
+        self.assertLessEqual(engine.crowding(masks, four), engine.OVERLAP_MAX)
+        self.assertGreater(engine.crowding(masks, five), engine.OVERLAP_MAX)
+        self.assertLessEqual(engine.crowding(masks, five), engine.OVERLAP_CROWDED)
+        many = engine.pick_frames(masks, 12)                           # more than a few would cover each other
+        self.assertTrue(5 <= len(many) < 12)
+        self.assertLessEqual(engine.crowding(masks, many), engine.OVERLAP_CROWDED)
+
+    def test_one_frame_jump_of_the_mask_centre_does_not_bend_the_spacing(self):
+        masks = [mask.copy() for mask in self.single.masks]
+        masks[3][5:60, 300:380] = True          # for one frame something far away joins the mask
+        chosen, undisturbed = engine.pick_frames(masks, 5), engine.pick_frames(self.single.masks, 5)
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(chosen, undisturbed)), 1)
 
     def test_moments_cut_by_the_picture_edge_are_skipped(self):
         masks = []
@@ -200,10 +220,8 @@ class PickTests(Scenes):
             mask[20:40, x:x + 20] = True
             masks.append(mask)
         chosen = engine.pick_frames(masks, 7)
-        for position, a in enumerate(chosen):
-            for b in chosen[position + 1:]:
-                self.assertLessEqual(engine.overlap(masks[a], masks[b]), engine.OVERLAP_MAX)
-        self.assertGreaterEqual(len(chosen), 2)
+        self.assertEqual(len(chosen), 4)
+        self.assertLessEqual(engine.crowding(masks, chosen), engine.OVERLAP_MAX)
 
     def test_count_is_validated(self):
         for count in (1, 61, 2.5, None):
