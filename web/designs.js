@@ -23,7 +23,25 @@
  content.append(inspector);let current=null,ratingBusy=false,previewKey='',detailEpoch=0;
  const detailCache=new Map();
  const toggle=document.createElement('button');toggle.type='button';toggle.className='text-btn';toggle.id='design-inspector-toggle';toggle.innerHTML=svg('panel-right-open')+'详情';toggle.setAttribute('aria-expanded','true');$('.library-list-head>div:last-child').append(toggle);
- const xmpHistory=document.createElement('button');xmpHistory.type='button';xmpHistory.id='xmp-history-open';xmpHistory.className='text-btn';xmpHistory.textContent='高级 XMP 检查';xmpHistory.onclick=()=>xmpSync?.history();$('.library-list-head>div:last-child').append(xmpHistory);
+ const xmpHistory=document.createElement('button');xmpHistory.type='button';xmpHistory.id='xmp-history-open';xmpHistory.className='text-btn';xmpHistory.textContent='高级 XMP 检查';xmpHistory.onclick=()=>xmpSync?.history();
+ // Grid / filmstrip layout with an adjustable thumbnail size; a per-viewer convenience only.
+ const libraryView=$('#library-view'),layout=document.createElement('div');layout.className='library-layout-controls';
+ layout.innerHTML='<div role="group" aria-label="照片库排列"><button type="button" class="text-btn" data-library-layout="strip" aria-pressed="true">胶片条</button><button type="button" class="text-btn" data-library-layout="grid" aria-pressed="false">网格</button></div><label class="library-thumb-size" hidden>缩略图<input id="library-thumb-size" type="range" min="120" max="320" step="20" value="180"></label>';
+ const remember=(k,v)=>{try{localStorage.setItem('photodock:'+k,v);}catch(e){}},recall=k=>{try{return localStorage.getItem('photodock:'+k);}catch(e){return null;}};
+ function applyLayout(mode,size){
+  libraryView.classList.toggle('library-grid-mode',mode==='grid');
+  for(const b of layout.querySelectorAll('[data-library-layout]'))b.setAttribute('aria-pressed',String(b.dataset.libraryLayout===mode));
+  layout.querySelector('.library-thumb-size').hidden=mode!=='grid';
+  const value=Math.max(120,Math.min(320,Number(size)||180));layout.querySelector('input').value=String(value);libraryView.style.setProperty('--library-thumb',value+'px');
+ }
+ for(const b of layout.querySelectorAll('[data-library-layout]'))b.onclick=()=>{remember('library-layout',b.dataset.libraryLayout);applyLayout(b.dataset.libraryLayout,layout.querySelector('input').value);};
+ layout.querySelector('input').oninput=e=>{remember('library-thumb',e.target.value);applyLayout('grid',e.target.value);};
+ applyLayout(recall('library-layout')==='grid'?'grid':'strip',recall('library-thumb'));
+ // Maintenance actions sit behind one "更多" menu instead of the main toolbar.
+ const more=document.createElement('details');more.className='library-more';more.innerHTML='<summary class="text-btn">更多</summary><div class="library-more-menu" role="group" aria-label="更多照片库操作"></div>';
+ more.querySelector('.library-more-menu').append(xmpHistory);const relinkButton=$('#library-relink');if(relinkButton){relinkButton.classList.remove('button','secondary');relinkButton.classList.add('text-btn');more.querySelector('.library-more-menu').append(relinkButton);}
+ more.addEventListener('click',e=>{if(e.target.closest('.library-more-menu button'))more.open=false;});
+ $('.library-list-head>div:last-child').append(layout,more);
  const collapse=()=>{const closed=content.classList.toggle('inspector-collapsed');toggle.setAttribute('aria-expanded',String(!closed));};toggle.onclick=collapse;$('#design-inspector-close').onclick=collapse;
  const stars=$('.design-stars');
  for(let rating=1;rating<=5;rating++){
@@ -59,7 +77,7 @@
   }
   current=asset||null;
   const stage=$('.design-preview-image'),image=stage.querySelector('img'),placeholder=stage.querySelector('.design-preview-placeholder');
-  $('#design-auto-xmp').dataset.xmpAsset=asset?.id||'';$('#design-auto-xmp').dataset.xmpRating=String(asset?.rating||0);$('#design-auto-retry').dataset.xmpAutoRetry=asset?.id||'';autoXmp?.paint();
+  {const x=$('#design-auto-xmp');if(asset&&asset.kind!=='raw'){delete x.dataset.xmpAsset;x.textContent='星级保存在 PhotoDock';x.dataset.xmpState='local';}else{x.dataset.xmpAsset=asset?.id||'';x.dataset.xmpRating=String(asset?.rating||0);}}$('#design-auto-retry').dataset.xmpAutoRetry=asset?.id||'';autoXmp?.paint();
   stage.disabled=!asset;$('#design-file-xmp').disabled=!asset||ratingBusy;$('#design-file-info').disabled=!asset;$('#design-file-relink').disabled=!asset;
   for(const b of stars.children){b.disabled=!asset||ratingBusy;b.setAttribute('aria-pressed',String(!!asset&&Number(b.dataset.designRating)<=(asset.rating||0)));}
   if(!asset){

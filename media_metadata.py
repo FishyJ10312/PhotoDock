@@ -66,7 +66,7 @@ def _tiff(reader, base=0, length=None):
     if not endian or struct.unpack(endian + 'H', header[2:4])[0] != 42:
         raise MetadataError('暂不支持此 RAW／TIFF 元数据结构')
     root_offset = struct.unpack(endian + 'I', header[4:8])[0]
-    sizes = {1: 1, 2: 1, 3: 2, 4: 4, 7: 1}
+    sizes = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1}
 
     def ifd(relative):
         if relative < 8 or base + relative + 2 > end:
@@ -79,7 +79,7 @@ def _tiff(reader, base=0, length=None):
         for index in range(count):
             item = table[index * 12:(index + 1) * 12]
             tag, kind, number = struct.unpack(endian + 'HHI', item[:8])
-            if tag not in (34665, 36867, 36881, 18246, 700) or kind not in sizes:
+            if tag not in (34665, 36867, 36881, 18246, 700) + tuple(CAMERA_TAGS) or kind not in sizes:
                 continue
             size = number * sizes[kind]
             if size > (MAX_XML if tag == 700 else 512):
@@ -94,6 +94,8 @@ def _tiff(reader, base=0, length=None):
                 values[tag] = payload
             elif number == 1 and kind in (3, 4):
                 values[tag] = struct.unpack(endian + ('H' if kind == 3 else 'I'), payload)[0]
+            elif number == 1 and kind == 5:
+                values[tag] = struct.unpack(endian + 'II', payload)
         return values
 
     root = ifd(root_offset)
@@ -116,7 +118,46 @@ def _tiff(reader, base=0, length=None):
     if rating is None and isinstance(root.get(700), bytes):
         rating = _xmp_rating(root[700])
     return {'captured': captured, 'date_source': source, 'rating': rating,
-            'protected': None, 'warnings': warnings}
+            'protected': None, 'warnings': warnings, 'camera': _camera(root, nested)}
+
+
+CAMERA_TAGS = {271: 'make', 272: 'model', 33434: 'exposure', 33437: 'aperture', 34855: 'iso',
+               37386: 'focal_length', 41989: 'focal_length_35mm', 42036: 'lens'}
+
+
+def _number(value):
+    text = f'{value:.1f}'
+    return text[:-2] if text.endswith('.0') else text
+
+
+def _camera(root, nested):
+    """Shooting parameters as display-ready text; unreadable values are omitted."""
+    merged = {**{k: v for k, v in root.items() if k in CAMERA_TAGS},
+              **{k: v for k, v in nested.items() if k in CAMERA_TAGS}}
+    result = {}
+    for tag, key in CAMERA_TAGS.items():
+        value = merged.get(tag)
+        if isinstance(value, str):
+            value = ' '.join(value.split())[:80]
+            if value:
+                result[key] = value
+        elif isinstance(value, tuple) and len(value) == 2 and value[1]:
+            numerator, denominator = value
+            number = numerator / denominator
+            if not 0 < number < 100000:
+                continue
+            if key == 'exposure':
+                result[key] = (f'1/{round(denominator / numerator)}' if number < 0.5 else _number(number)) + ' s'
+            elif key == 'aperture':
+                result[key] = 'f/' + _number(number)
+            else:
+                result[key] = _number(number) + ' mm'
+        elif isinstance(value, int) and 0 < value < 10 ** 7:
+            result[key] = str(value) + (' mm' if key == 'focal_length_35mm' else '')
+    make, model = result.get('make', ''), result.get('model', '')
+    if make and model.lower().startswith(make.split()[0].lower()):
+        result.pop('make')
+    return result
 
 
 def _xmp_rating(data):

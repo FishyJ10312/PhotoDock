@@ -29,6 +29,7 @@ from asset_relink import RelinkService
 from native_picker import NativeFolderPicker
 from receipt_history import day_groups, receipt_page
 import batch_report
+import asset_flags
 from xmp_sync import XmpSyncService
 from xmp_auto import AutoXmpService
 from desktop_runtime import DataRootLease, DesktopRuntime
@@ -149,7 +150,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                            'composition_control_revision': getattr(composer, 'control_revision', None),
                            'storage_error': lib.storage_error,
                            'shutdown': lib.shutdown_status,
-                           'assets': lib.rows('SELECT assets.*'+NOTE_FIELDS+' FROM assets ORDER BY created DESC LIMIT 300'),
+                           'assets': lib.rows('SELECT assets.*'+NOTE_FIELDS+asset_flags.FLAG_FIELDS+' FROM assets ORDER BY created DESC LIMIT 300'),
                            'receipts': lib.rows('SELECT id,name,status,error,created FROM receipts ORDER BY created DESC LIMIT 30'),
                            'receipt_days': day_groups(lib),
                            'events': lib.rows('SELECT * FROM events ORDER BY id DESC LIMIT 30'),
@@ -388,6 +389,8 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                     action=url.path.rsplit('/',1)[-1]
                     if action not in ('plan','status','apply','cancel','latest'):raise ValueError('无效的 XMP 操作')
                     self.send(getattr(xmp_sync,action)(body))
+                elif url.path == '/api/review/flag':
+                    self.send(asset_flags.set_flags(lib, body))
                 elif url.path == '/api/review/ratings':
                     self.send(set_ratings(lib,body))
                 elif url.path == '/api/review/image':

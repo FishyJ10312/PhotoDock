@@ -15,7 +15,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 KEEP = {'daily': 7, 'upgrade': 5, 'manual': 5}
 DAILY_SECONDS = 24 * 3600
 NAME = re.compile(r'^library-(\d{8}T\d{6}Z)-(daily|upgrade|manual)\.sqlite3$')
