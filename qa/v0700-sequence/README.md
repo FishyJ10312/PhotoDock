@@ -11,6 +11,7 @@
 | `extract_frames.py` | 把固定机位视频切成一组“连拍”帧，并记录来源、许可和 SHA-256 |
 | `synthetic.py` | 生成带精确真值的序列，用来检验脚手架本身 |
 | `baseline.py` | 朴素参考合成（中值底板、差异阈值、最近质心跟踪、直接贴回），是后续引擎要超过的基线，不是产品代码 |
+| `run_engine.py` | 用产品引擎 `sequence_composite.py` 跑源序列并写出结果包（预览尺寸，可选对齐） |
 | `evaluate.py` | 按门槛给结果打分，输出 JSON 报告和 Markdown 汇总 |
 | `seqmetrics.py` | 各项指标的计算和门槛常量 |
 | `bundle.py` | 两种目录格式的读写和校验 |
@@ -79,7 +80,7 @@
 SRC=$(mktemp -d); RUN=$(mktemp -d); RUN2=$(mktemp -d)
 python -I qa/v0700-sequence/synthetic.py $SRC                 # 或用 extract_frames.py 准备公开视频
 python -I qa/v0700-sequence/baseline.py $SRC $RUN
-python -I qa/v0700-sequence/baseline.py $SRC $RUN2
+python -I qa/v0700-sequence/baseline.py $SRC $RUN2                # 产品引擎把 baseline.py 换成 run_engine.py
 python -I qa/v0700-sequence/evaluate.py $SRC $RUN report.json --again $RUN2
 ```
 
@@ -94,15 +95,17 @@ python -I qa/v0700-sequence/extract_frames.py VIDEO.mp4 $SRC/<序列名> --start
 
 ## 当前结果（2026-12-01，Linux 云端，仅生成序列）
 
-朴素基线在 6 组生成序列上的结果。它说明脚手架能把问题查出来，不代表任何真实照片上的效果。
+6 组生成序列上，朴素基线和产品引擎（`sequence_composite.py`，尚未区分多个主体）的对比。它说明脚手架能把问题查出来、引擎的机制是对的，不代表任何真实照片上的效果。
 
-| 序列 | 内容 | 基线结果 |
-| --- | --- | --- |
-| single | 单人横穿 | 自动指标全部通过 |
-| passerby | 另有路人反向走过 | 全部通过；路人被列为主体但不出现在成片里 |
-| shadow | 主体带影子 | 全部通过（影子被当成另一个主体，未保留） |
-| crossing | 两个主体路径交汇 | identification 未通过：交汇的那一帧两个主体被并成一个 |
-| pan | 镜头平移（反例） | failure_visible、residual、seam 未通过：没有拒绝，直接出了坏图 |
-| inplace | 原地起跳（反例） | failure_visible 等未通过：底板里留着站立的主体，没有任何提示 |
+| 序列 | 内容 | 朴素基线 | 引擎 |
+| --- | --- | --- | --- |
+| single | 单人横穿 | 自动指标全部通过 | 全部通过 |
+| shadow | 主体带影子 | 全部通过（影子被当成另一个主体，未保留） | 全部通过（影子随主体保留） |
+| passerby | 另有路人反向走过 | 全部通过；路人被列为主体但不出现在成片里 | identification 未通过：路人和运动员算作同一个主体，一起被贴进成片 |
+| crossing | 两个主体路径交汇 | identification 未通过：交汇的那一帧两个主体被并成一个 | identification 未通过，原因同上 |
+| pan | 镜头平移（反例） | failure_visible、residual、seam 未通过：没有拒绝，直接出了坏图 | 通过：拒绝出图，提示只支持固定机位 |
+| inplace | 原地起跳（反例） | failure_visible 等未通过：底板里留着站立的主体，没有任何提示 | 通过：给出 `plate_holes`，并因主体位移太小拒绝出图 |
 
-尚未完成：10 组公开固定机位体育视频的基线。云端环境访问不了 Pexels，需要在 Mac 上下载和抽帧后再跑。
+passerby 和 crossing 要等主体识别与跟踪（下一个 PR）才能通过。
+
+尚未完成：公开固定机位体育视频上的基线。云端环境访问不了 Pexels，需要在 Mac 上下载和抽帧后再跑。
