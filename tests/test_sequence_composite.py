@@ -68,6 +68,23 @@ class AnalysisTests(Scenes):
         self.assertLess(self.single_report['contested_fraction'], .005)
         self.assertEqual([len(found) for found in self.single.regions], [1] * 24)
 
+    def test_border_that_alignment_left_unfilled_does_not_become_foreground(self):
+        # A sub-pixel shift leaves the last column and the first row unfilled (zero, not valid) in later frames.
+        frames, scene = self.frames['single'], self.scene['single']
+        border = np.zeros(SIZE, bool)
+        border[0], border[:, -1] = True, True
+        with tempfile.TemporaryDirectory() as scratch:
+            analysis = engine.SequenceAnalysis(scratch, len(frames), SIZE + (3,))
+            for index, frame in enumerate(frames):
+                valid = ~border if index >= 8 else EVERYWHERE
+                analysis.add(index, np.where(valid[..., None], frame, 0).astype(np.float32), valid)
+            analysis.finish()
+        beside = cv2.dilate(border.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+        for mask, label in zip(analysis.masks, scene['labels']):
+            subject = cv2.dilate((label == synthetic.MAIN).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+            self.assertFalse((mask & beside & ~subject).any())
+        self.assertEqual([len(found) for found in analysis.regions], [1] * 24)
+
     def test_plate_is_the_empty_scene(self):
         self.assertLess(codes_apart(self.single.plate, linear(self.scene['single']['clean']), EVERYWHERE), 4)
 

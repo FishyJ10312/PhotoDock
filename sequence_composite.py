@@ -50,6 +50,18 @@ def _ellipse(radius):
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
 
 
+def valid_blur(codes, valid, sigma):
+    """Gaussian blur over the valid pixels only (normalised convolution).
+
+    Alignment leaves a border of pixels it could not fill, set to zero. A plain
+    blur would spread that black into the valid pixels beside it, and the thin
+    strip along the border would then differ from the plate like a subject.
+    """
+    weight = cv2.GaussianBlur(valid.astype(np.float32), (0, 0), sigma)
+    blurred = cv2.GaussianBlur(np.where(valid[..., None], codes, 0).astype(np.float32), (0, 0), sigma)
+    return blurred / np.maximum(weight, 1e-6)[..., None]
+
+
 def foreground_mask(difference, valid, flicker=None):
     """Pixels of an aligned frame that differ from the plate, as whole filled regions.
 
@@ -307,7 +319,7 @@ class SequenceAnalysis:
             else:
                 if gains is not None:
                     exposure_match.apply(raw, gains)
-                codes = cv2.GaussianBlur(display_codes(raw), (0, 0), sigma)
+                codes = valid_blur(display_codes(raw), valid, sigma)
                 difference = np.abs(codes - plate_codes).max(axis=-1)
                 if previous is not None:
                     change = np.abs(codes - previous[0]).max(axis=-1)
