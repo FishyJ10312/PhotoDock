@@ -13,6 +13,7 @@ from PIL import Image
 from core import Library
 from receiver import Receiver
 from app import make_server
+from version import APP_VERSION
 
 
 class ImagingHTTPV03Tests(unittest.TestCase):
@@ -47,7 +48,7 @@ class ImagingHTTPV03Tests(unittest.TestCase):
         self.assertEqual(job['status'],'done',job['error'])
         with urllib.request.urlopen(self.url+'/api/state') as response:
             state=json.load(response)
-        self.assertEqual(state['version'],'0.4.62')
+        self.assertEqual(state['version'],APP_VERSION)
         self.assertEqual(state['jobs'][0]['format'],'png')
         self.assertTrue(state['jobs'][0]['can_compare'])
         with urllib.request.urlopen(self.url+'/export/'+jid) as response:
@@ -58,7 +59,7 @@ class ImagingHTTPV03Tests(unittest.TestCase):
             self.assertEqual(response.headers.get_content_type(),'application/json')
             recipe=json.load(response)
             self.assertEqual(recipe['ids'],self.ids)
-            self.assertEqual(recipe['version'],'0.4.62')
+            self.assertEqual(recipe['version'],APP_VERSION)
         with urllib.request.urlopen(self.url+'/export/'+jid+'?file=reference') as response:
             self.assertEqual(response.headers.get_content_type(),'image/png')
             with Image.open(io.BytesIO(response.read())) as image:

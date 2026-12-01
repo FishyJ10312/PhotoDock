@@ -6,7 +6,7 @@ function harness(){
  const modeInputs=[node('long'),node('portrait')];
  const defaults=()=>({version:'0.4.62',imaging:true,jobs:[],assets:Array.from({length:35},(_,i)=>({id:String(i),name:`photo-${i}.JPG`,preview:true})),running:true,clients:0,pending_count:0,counts:{total:35,bytes:0},config:{nas:'',library:'/test'},events:[]});
  reply=defaults();node('#fusion-mode').value='smooth';node('#export-format').value='png';node('#feather-input').value='8';
- const context={$:s=>s==='input[name="mode"]:checked'?{value:currentMode}:node(s),document:{querySelectorAll:()=>modeInputs},Image:class{constructor(){this.width=640;this.height=480;images.push(this);}},esc:String,bytes:String,api:async(...args)=>{calls.push(args);return send();},toast(){},renderRecentBatches(){},renderAssets(){},renderJobs(){},syncConnection(){},fetch:async()=>{if(fetchError)throw Error('offline');return {ok:true,json:async()=>reply};}};
+ const context={$:s=>s==='input[name="mode"]:checked'?{value:currentMode}:node(s),document:{querySelectorAll:()=>modeInputs,querySelector:s=>s==='meta[name="photodock-version"]'?{content:'0.4.62'}:null},Image:class{constructor(){this.width=640;this.height=480;images.push(this);}},esc:String,bytes:String,api:async(...args)=>{calls.push(args);return send();},toast(){},renderRecentBatches(){},renderAssets(){},renderJobs(){},syncConnection(){},fetch:async()=>{if(fetchError)throw Error('offline');return {ok:true,json:async()=>reply};}};
  vm.createContext(context);
  const globals=source.match(/^let state = .*$/m)[0];
  const refresh=source.slice(source.indexOf('async function refresh()'),source.indexOf("$('#receiver-toggle').onclick"));
@@ -67,7 +67,7 @@ async function run(name){
   h.reply.jobs=[];await api.refresh();ready();
   h.offline(true);await api.refresh();blocked(/服务连接/);await assert.rejects(api.compose(false));
   h.offline(false);await api.refresh();ready();
-  h.reply.version='0.4.4';await api.refresh();blocked(/重启 v0.4.62/);
+  h.reply.version='0.4.4';await api.refresh();blocked(/v0\.4\.4 与页面不一致，请重启/);
   h.reply.version='0.4.62';h.reply.imaging=false;await api.refresh();blocked(/依赖/);
   h.reply.imaging=true;await api.refresh();ready();
  }else if(name==='submit_race'){

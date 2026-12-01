@@ -1,7 +1,7 @@
 /* Independent contracts executing real studio mutation, canvas and submit code. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
-const version=source.match(/state\.version!=='([^']+)'/)[1];
+const version='0.4.62';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const ids=Array.from({length:5},(_,i)=>String.fromCharCode(97+i).repeat(32));
