@@ -24,6 +24,8 @@ from pixels import srgb_image
 from fragments import FragmentCleaner
 from media_metadata import read_metadata
 from raw_preview import arw_preview
+import db_backup
+from version import APP_VERSION
 
 SUPPORTED = {'.jpg', '.jpeg', '.png', '.tif', '.tiff', '.heic', '.heif', '.arw', '.cr2', '.cr3', '.nef', '.nrw', '.raf', '.rw2', '.orf', '.dng', '.mp4', '.mov', '.crm', '.nev', '.hif'}
 VIDEOS = {'.mp4', '.mov', '.crm', '.nev'}
@@ -126,6 +128,7 @@ class Library:
         self.cleanup_cursor = 0
         self.backup_lock = threading.Lock()
         self.storage_error = ''
+        self.database_backup_error = ''
         self.backup_timeout = 15
         self.config = json.loads(self.config_path.read_text()) if self.config_path.exists() else {
             'library': str(self.root / 'originals'), 'nas': '', 'ftp_port': 2121,
@@ -134,7 +137,19 @@ class Library:
         }
         self.config.setdefault('nas_identity', None)
         atomic_json(self.config_path, self.config)
-        self.db = sqlite3.connect(self.root / 'library.sqlite3', check_same_thread=False)
+        db_path = self.root / 'library.sqlite3'
+        startup_warnings = []
+        prior_schema = None
+        if db_path.is_file() and db_path.stat().st_size:
+            # Before this build changes any table, keep a copy of the library
+            # exactly as the previous build left it (ratings, drafts, ledgers).
+            try:
+                prior_schema, prior_app = db_backup.marks(db_path)
+                if (prior_schema, prior_app) != (db_backup.SCHEMA_VERSION, APP_VERSION):
+                    db_backup.snapshot(self.root, 'upgrade')
+            except Exception as error:
+                startup_warnings.append('升级前资料库备份未完成，资料库未改动的部分照常可用：' + str(error))
+        self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript('''
           PRAGMA journal_mode=WAL;
@@ -162,7 +177,14 @@ class Library:
         initialize_xmp_backups(self.db)
         from batch_report import initialize as initialize_batch_report
         initialize_batch_report(self.db)
+        self.db.execute('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        if prior_schema is not None and prior_schema > db_backup.SCHEMA_VERSION:
+            startup_warnings.append('资料库由更新的 PhotoDock 版本写入；当前版本只使用已知字段，不删除新增内容')
+        self.db.execute('PRAGMA user_version=%d' % max(prior_schema or 0, db_backup.SCHEMA_VERSION))
+        self.db.execute("INSERT INTO app_meta VALUES('last_app_version',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (APP_VERSION,))
         self.db.commit()
+        for warning in startup_warnings:
+            self.event(warning, 'warning')
         self._recover_receipts(recover_completed=True)
         self.pending = queue.Queue()
         self.stop = threading.Event()
@@ -532,8 +554,29 @@ class Library:
                     self.backup_pending()
                 except Exception as e:
                     self.event('副本任务暂不可用：' + str(e), 'error')
+                self._daily_database_backup()
             self.backup_wake.wait(20)
             self.backup_wake.clear()
+
+    def _daily_database_backup(self):
+        try:
+            if db_backup.due(self.root):
+                db_backup.snapshot(self.root, 'daily')
+                self.database_backup_error = ''
+        except Exception as error:
+            message = '资料库每日备份未完成，将稍后重试：' + str(error)
+            if message != self.database_backup_error:
+                self.database_backup_error = message
+                self.event(message, 'warning')
+
+    def database_backup(self):
+        with self.operation('database backup'):
+            result = db_backup.snapshot(self.root, 'manual')
+        self.event('已备份资料库数据库：' + result['name'])
+        return result
+
+    def database_backup_status(self):
+        return dict(db_backup.status(self.root), error=self.database_backup_error)
 
     def _finish_receipt(self, rid):
         (self.root / 'spool' / (rid + '.receipt.json')).unlink(missing_ok=True)
