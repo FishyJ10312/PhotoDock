@@ -25,13 +25,14 @@ CONTESTED_SHARE = .35       # foreground in this share of frames: the background
 MOVING_CAMERA_SHARE = .3    # median share of a frame that differs from the plate before we call it camera motion
 OVERLAP_MAX = .15           # moments that share at most this much of the smaller one count as separate
 OVERLAP_CROWDED = .4        # the most two moments may share when the requested number does not fit otherwise
+EDGE_CUT = .25              # body sizes of picture edge along a moment that still count as a little cut off
 DIFFERENCE_FLOOR = 6.       # sRGB codes; below this a difference is noise or compression
 UNSTABLE_CODES = 5.         # typical difference from the plate above this: the background itself is changing
 FLICKER_FACTOR = 3.         # a pixel must differ by this many times its usual flicker to count as foreground
 NOISE_FACTOR = (3., 12.)    # times the frame's typical difference: to belong to a region, and to start one
-SHADOW_RANGE = (.1, .92)    # brightness relative to the plate that can be a cast shadow
-SHADOW_TINT = .2            # largest change of colour balance a shadow may show ...
-SHADOW_SKY = (.3, .6)       # ... plus this much less red and more blue: a shadow in sunlight is lit by the sky
+SHADOW_RANGE = (.02, .7)    # brightness relative to the plate that can be a cast shadow (deep in sunlight)
+SHADOW_TINT = .08           # change of colour balance a shadow may show either way (noise, rounding) ...
+SHADOW_SKY = (.65, 1.4)     # ... plus up to this much less red and more blue: a shadow in sunlight is lit by the sky
 
 
 class SequenceRefused(ValueError):
@@ -82,16 +83,23 @@ def foreground_mask(difference, valid, flicker=None):
 
 
 def shadow_like(frame, plate, mask):
-    """Foreground pixels that are the background, only darker: same colour balance, less light."""
+    """Foreground pixels that are the background, only darker and lit by the sky: less red, more blue, never the reverse.
+
+    Compared slightly blurred, because in a deep shadow single pixels are mostly
+    noise. A dark neutral object (a tyre, a black helmet) over warm ground looks
+    the same in colour; mask() therefore only removes large shadow-like areas.
+    """
     weights = np.array([.2126, .7152, .0722], np.float32)
+    sigma = max(1., max(mask.shape) / 1000)
+    frame, plate = (cv2.GaussianBlur(image, (0, 0), sigma) for image in (frame, plate))
     ratio = (frame @ weights) / (plate @ weights + 1e-4)
     result = mask & (ratio > SHADOW_RANGE[0]) & (ratio < SHADOW_RANGE[1])
-    limits = ((1 - SHADOW_TINT - SHADOW_SKY[0], 1 + SHADOW_TINT), (1 - SHADOW_TINT, 1 + SHADOW_TINT),
+    limits = ((1 - SHADOW_TINT - SHADOW_SKY[0], 1 + SHADOW_TINT), (1 - SHADOW_TINT, 1 + SHADOW_TINT + SHADOW_SKY[0] / 2),
               (1 - SHADOW_TINT, 1 + SHADOW_TINT + SHADOW_SKY[1]))
+    relative = frame / (plate + 1e-4) / np.maximum(ratio, 1e-4)[..., None]
     for channel, (low, high) in enumerate(limits):
-        relative = frame[..., channel] / (plate[..., channel] + 1e-4) / np.maximum(ratio, 1e-4)
-        result &= (relative > low) & (relative < high)
-    return result
+        result &= (relative[..., channel] > low) & (relative[..., channel] < high)
+    return result & (relative[..., 2] >= relative[..., 0] - SHADOW_TINT)
 
 
 def regions(mask, frame, shadow, clear):
@@ -132,15 +140,33 @@ def touches_border(mask):
     return bool(mask[0].any() or mask[-1].any() or mask[:, 0].any() or mask[:, -1].any())
 
 
-def _clear(masks, chosen, limit):
-    return all(overlap(masks[a], masks[b]) <= limit for position, a in enumerate(chosen) for b in chosen[position + 1:])
+def edge_contact(mask):
+    """Length along the picture edge, in body sizes (square root of the area): how much the edge cuts off."""
+    area = int(mask.sum())
+    return float(mask[0].sum() + mask[-1].sum() + mask[1:-1, 0].sum() + mask[1:-1, -1].sum()) / math.sqrt(area) if area else 0.
 
 
-def pick_frames(masks, count):
+def _shared(masks, a, b, cover):
+    if cover is None:
+        return overlap(masks[a], masks[b])
+    # How much of either one the other one's pasted pixels (its shadow too) would hide.
+    return max(float((masks[a] & cover[b]).sum()) / max(1, int(masks[a].sum())),
+               float((masks[b] & cover[a]).sum()) / max(1, int(masks[b].sum())))
+
+
+def _clear(masks, chosen, limit, cover=None):
+    return all(_shared(masks, a, b, cover) <= limit for position, a in enumerate(chosen) for b in chosen[position + 1:])
+
+
+def pick_frames(masks, count, cover=None):
     """Frames whose subject positions are evenly spaced along its path.
 
-    masks: one boolean mask (or None) per frame. Moments cut off by the picture
-    edge are skipped when enough whole ones exist. The requested number comes
+    masks: one boolean mask (or None) per frame, the subject itself (positions
+    and overlaps are judged on it). cover: optional, what is laid over the
+    others per frame; a moment must then also not hide much of another one
+    under that. Moments cut off by the picture edge are skipped when enough
+    whole ones exist, and otherwise those the edge cuts off more than a little
+    (a subject coming at the camera). The requested number comes
     first: moments that barely overlap if they fit, moments that overlap up to
     OVERLAP_CROWDED otherwise (the later one covers the earlier), and only then
     fewer moments. Every pair is checked, not only neighbours, so a path that
@@ -150,8 +176,11 @@ def pick_frames(masks, count):
     if type(count) is not int or not 2 <= count <= MAX_FRAMES:
         raise ValueError('瞬间数量须在 2–%d 之间' % MAX_FRAMES)
     present = [i for i, mask in enumerate(masks) if mask is not None and mask.any()]
-    whole = [i for i in present if not touches_border(masks[i])]
-    candidates = whole if len(whole) >= 3 else present
+    # The subject itself must stay clear of the edge; what is laid with it (a rim of ground) may touch it a little.
+    nearly = [i for i in present if cover is None or edge_contact(cover[i]) <= EDGE_CUT]
+    whole = [i for i in nearly if not touches_border(masks[i])]
+    nearly = [i for i in nearly if edge_contact(masks[i]) <= EDGE_CUT]
+    candidates = whole if len(whole) >= 3 else nearly if len(nearly) >= 2 else present
     if len(candidates) >= 2:
         centres = np.array([centroid(masks[i]) for i in candidates])
         if len(centres) >= 3:   # a mask that gains or loses a piece for one frame must not count as travel
@@ -165,13 +194,13 @@ def pick_frames(masks, count):
                 if frame not in chosen:
                     chosen.append(frame)
             for limit in (OVERLAP_MAX, OVERLAP_CROWDED):
-                if len(chosen) == wanted and _clear(masks, chosen, limit):
+                if len(chosen) == wanted and _clear(masks, chosen, limit, cover):
                     return chosen
         # The path doubles back (a jump on the spot, a half-pipe): keep, in time order, what stays clear of the rest.
         for limit in (OVERLAP_MAX, OVERLAP_CROWDED):
             chosen = []
             for frame in candidates:
-                if _clear(masks, chosen + [frame], limit):
+                if _clear(masks, chosen + [frame], limit, cover):
                     chosen.append(frame)
             if len(chosen) >= 2:
                 if len(chosen) > count:
@@ -182,9 +211,9 @@ def pick_frames(masks, count):
                           '请选择主体横穿画面的连拍；原地动作可以补拍一张空场后再试。')
 
 
-def crowding(masks, chosen):
-    """Largest share any two chosen moments have in common."""
-    return max([overlap(masks[a], masks[b]) for position, a in enumerate(chosen) for b in chosen[position + 1:]],
+def crowding(masks, chosen, cover=None):
+    """Largest share any two chosen moments have in common (with cover: that one hides of the other)."""
+    return max([_shared(masks, a, b, cover) for position, a in enumerate(chosen) for b in chosen[position + 1:]],
                default=0.)
 
 
@@ -193,7 +222,8 @@ class SequenceAnalysis:
 
     After finish(): plate, and per frame (None for a frame left out) masks,
     labels (uint16 map of connected regions), regions (their measurements,
-    see regions()) and shadows (shadow-like foreground pixels).
+    see regions()), shadows (shadow-like foreground pixels) and plain (foreground
+    pixels that differ plainly, not only the filled-in rest of a region).
     """
     def __init__(self, parent, frame_count, shape):
         if type(frame_count) is not int or not MIN_FRAMES <= frame_count <= MAX_FRAMES:
@@ -204,7 +234,7 @@ class SequenceAnalysis:
         self.stack = TemporalStack(parent, frame_count, self.shape)
         self.plate = self.empty = None
         self.empty_used = False
-        self.masks, self.labels, self.regions, self.shadows, self.gains, self.warnings = [], [], [], [], [], []
+        self.masks, self.labels, self.regions, self.shadows, self.plain, self.gains, self.warnings = [], [], [], [], [], [], []
 
     def add(self, index, pixels, valid):
         if pixels.shape != self.shape or valid.shape != self.shape[:2] or valid.dtype != bool:
@@ -306,17 +336,19 @@ class SequenceAnalysis:
         shares = []
         for index in range(count):
             if differences[index] is None:
-                for kept in (self.masks, self.labels, self.regions, self.shadows):
+                for kept in (self.masks, self.labels, self.regions, self.shadows, self.plain):
                     kept.append(None)
                 continue
             mask, _ = foreground_mask(differences[index].astype(np.float32), valids[index], flicker)
             frame, _ = self._load(index)
             shadow = shadow_like(frame, self.plate, mask)
-            labels, found = regions(mask, frame, shadow, differences[index] >= 2 * DIFFERENCE_FLOOR)
+            plain = mask & (differences[index] >= 2 * DIFFERENCE_FLOOR)
+            labels, found = regions(mask, frame, shadow, plain)
             self.masks.append(mask)
             self.labels.append(labels)
             self.regions.append(found)
             self.shadows.append(shadow)
+            self.plain.append(plain)
             shares.append(float(mask.sum()) / max(1, int(valids[index].sum())))
             frames[index].update(foreground_fraction=round(shares[-1], 6), regions=len(found))
             step(.75 + .25 * (index + 1) / count)
@@ -346,8 +378,11 @@ class SequenceRender:
     foreground pixel is kept out of the background, kept or not, which is why a
     mover that is not chosen simply disappears.
     chosen: frame index -> analysis-size mask of the moment to keep.
+    shadows: optional frame index -> the part of that mask that is shadow. Shadows
+    lie on the ground, so they go on a layer beneath every moment: a later
+    moment's shadow never covers an earlier subject.
     """
-    def __init__(self, shape, foreground, chosen, plate, *, gains=None, later_on_top=True):
+    def __init__(self, shape, foreground, chosen, plate, *, gains=None, later_on_top=True, shadows=None):
         if len(shape) != 3 or shape[2] != 3:
             raise ValueError('时间合成需要 RGB 图像')
         if not chosen or any(not 0 <= i < len(foreground) or foreground[i] is None for i in chosen):
@@ -355,6 +390,7 @@ class SequenceRender:
         self.shape, self.foreground, self.chosen = tuple(shape), foreground, dict(chosen)
         self.gains = gains if gains is not None else [None] * len(foreground)
         self.later_on_top = later_on_top
+        self.shadows = {i: mask for i, mask in (shadows or {}).items() if i in self.chosen and mask.any()}
         self.small = plate.shape[:2]
         self.plate = plate
         self.scale = max(shape[:2]) / max(self.small)
@@ -362,6 +398,7 @@ class SequenceRender:
         self.count = np.zeros(self.shape[:2], np.float32)
         self.layer = np.zeros(self.shape, np.float32)       # premultiplied
         self.alpha = np.zeros(self.shape[:2], np.float32)
+        self.under = (np.zeros(self.shape, np.float32), np.zeros(self.shape[:2], np.float32)) if self.shadows else None
         self.seen = 0
         self.instances = []
 
@@ -400,15 +437,23 @@ class SequenceRender:
         pad = math.ceil(3 * radius * self.scale) + 1
         box = np.s_[max(0, ys.min() - pad):ys.max() + pad + 1, max(0, xs.min() - pad):xs.max() + pad + 1]
         alpha = cv2.GaussianBlur(soft[box], (0, 0), max(.5, radius * self.scale / 2)) * valid[box]
+        self.instances.append({'frame': index, 'pixels': int((alpha > .5).sum())})
+        if index in self.shadows:
+            shade = self._enlarge(self.shadows[index], radius)[box]
+            shade = np.minimum(alpha, cv2.GaussianBlur(shade, (0, 0), max(.5, radius * self.scale / 2)))
+            self._over(*self.under, box, pixels, shade)
+            alpha = alpha - shade
+        self._over(self.layer, self.alpha, box, pixels, alpha)
+
+    def _over(self, layer, coverage, box, pixels, alpha):
         source = pixels[box] * alpha[..., None]
         if self.later_on_top:
-            self.layer[box] = source + self.layer[box] * (1 - alpha[..., None])
-            self.alpha[box] = alpha + self.alpha[box] * (1 - alpha)
+            layer[box] = source + layer[box] * (1 - alpha[..., None])
+            coverage[box] = alpha + coverage[box] * (1 - alpha)
         else:
-            under = 1 - self.alpha[box]
-            self.layer[box] += source * under[..., None]
-            self.alpha[box] += alpha * under
-        self.instances.append({'frame': index, 'pixels': int((alpha > .5).sum())})
+            under = 1 - coverage[box]
+            layer[box] += source * under[..., None]
+            coverage[box] += alpha * under
 
     def finish(self):
         """Returns (composite, background, report); both images are linear RGB."""
@@ -424,7 +469,10 @@ class SequenceRender:
         output = self.layer
         for y in range(0, self.shape[0], 128):
             rows = np.s_[y:y + 128]
-            output[rows] += self.acc[rows] * (1 - self.alpha[rows])[..., None]
+            ground = self.acc[rows]
+            if self.under is not None:
+                ground = self.under[0][rows] + ground * (1 - self.under[1][rows])[..., None]
+            output[rows] += ground * (1 - self.alpha[rows])[..., None]
         report = {'method': 'foreground-excluded linear mean background, feathered real-pixel moments',
                   'order': 'later_on_top' if self.later_on_top else 'earlier_on_top',
                   'instances': self.instances, 'inpainting': False,

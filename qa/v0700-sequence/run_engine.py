@@ -76,14 +76,16 @@ def compose(source, target, count=5, align=False, later_on_top=True, empty=False
         keep = [sid for sid in keep if sid in subjects.groups]
         if not keep:
             raise ValueError('要保留的主体不在识别结果里')
-        chosen = engine.pick_frames(subjects.moments(keep, shadows), count)
-        kept = subjects.masks(keep, shadows)
+        # Shadows go beneath every moment, so what may hide a moment is the others without their shadows.
+        bodies, kept, tops = subjects.moments(keep), subjects.masks(keep, shadows), subjects.masks(keep, False)
+        chosen = engine.pick_frames(bodies, count, tops)
         result['report']['moments'] = {'requested': count, 'found': len(chosen),
-                                       'largest_overlap': round(engine.crowding(kept, chosen), 4)}
+                                       'largest_overlap': round(engine.crowding(bodies, chosen, tops), 4)}
         if result['report']['moments']['largest_overlap'] > engine.OVERLAP_MAX:
             result['warnings'].append('moments_overlap')
         render = engine.SequenceRender(size + (3,), analysis.masks, {i: kept[i] for i in chosen},
-                                       analysis.plate, gains=analysis.gains, later_on_top=later_on_top)
+                                       analysis.plate, gains=analysis.gains, later_on_top=later_on_top,
+                                       shadows={i: kept[i] & ~tops[i] for i in chosen})
         for index, (pixels, valid, _) in enumerate(load(paths, size, align)):
             render.add(index, pixels, valid)
         output, base, rendered = render.finish()

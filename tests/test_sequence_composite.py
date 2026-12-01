@@ -223,6 +223,31 @@ class PickTests(Scenes):
         self.assertEqual(len(chosen), 4)
         self.assertLessEqual(engine.crowding(masks, chosen), engine.OVERLAP_MAX)
 
+    def test_moment_whose_pasted_layer_would_hide_another_is_not_chosen_with_it(self):
+        bodies, covers = [], []
+        for x in (40, 70, 100):
+            body, cover = np.zeros((60, 140), bool), np.zeros((60, 140), bool)
+            body[20:40, x:x + 20] = True
+            cover[20:40, x - 30:x + 20] = True      # what is laid with it reaches back over the one before
+            bodies.append(body)
+            covers.append(cover)
+        self.assertEqual(engine.pick_frames(bodies, 3), [0, 1, 2])
+        self.assertEqual(engine.pick_frames(bodies, 3, covers), [0, 2])
+        self.assertEqual(engine.crowding(bodies, [0, 1], covers), 1.)
+        self.assertEqual(engine.crowding(bodies, [0, 2], covers), 0.)
+
+    def test_moments_the_edge_cuts_deeply_are_left_out_before_ones_it_only_grazes(self):
+        masks = []
+        for x, top in ((0, 0), (30, 0), (60, 0), (90, 15)):
+            mask = np.zeros((60, 140), bool)
+            mask[top:top + 20, x:x + 20] = True
+            masks.append(mask)
+        masks[1][0, 30:48] = masks[2][0, 60:78] = False      # these two only graze the top edge
+        self.assertAlmostEqual(engine.edge_contact(masks[0]), 39 / 20)
+        self.assertLessEqual(engine.edge_contact(masks[1]), engine.EDGE_CUT)
+        self.assertEqual(engine.edge_contact(masks[3]), 0)
+        self.assertEqual(engine.pick_frames(masks, 4), [1, 2, 3])
+
     def test_count_is_validated(self):
         for count in (1, 61, 2.5, None):
             with self.assertRaises(ValueError):
@@ -269,6 +294,20 @@ class RenderTests(Scenes):
         self.assertLess(codes_apart(later, frames[11], shared), 1)
         self.assertLess(codes_apart(earlier, frames[10], shared), 1)
         self.assertEqual(report['order'], 'earlier_on_top')
+
+    def test_shadow_of_a_later_moment_lies_beneath_an_earlier_subject(self):
+        labels, frames = self.scene['single']['labels'], self.frames['single']
+        body = core(labels[10] == synthetic.MAIN, 3) & ~cv2.dilate(self.single.masks[11].astype(np.uint8),
+                                                                   np.ones((7, 7), np.uint8)).astype(bool)
+        chosen = {10: self.single.masks[10], 11: self.single.masks[11] | body}      # as if 11's shadow fell on 10
+        flat, _, _ = render(frames, self.single, chosen)
+        layered, _, _ = render(frames, self.single, chosen, shadows={11: body})
+        inner = core(body, 1)
+        self.assertGreater(inner.sum(), 30)
+        self.assertLess(codes_apart(flat, frames[11], inner), 1)        # pasted on top, it hides the earlier subject
+        self.assertLess(codes_apart(layered, frames[10], inner), 1)     # beneath, the earlier subject stays
+        outside = core(labels[11] == synthetic.MAIN, 2)
+        self.assertLess(codes_apart(layered, frames[11], outside), 1)
 
     def test_output_can_be_larger_than_the_analysis(self):
         big = synthetic.make('single', seed=0, size=(480, 768))
