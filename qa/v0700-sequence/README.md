@@ -103,6 +103,6 @@ python -I qa/v0700-sequence/extract_frames.py VIDEO.mp4 $SRC/<序列名> --start
 | shadow | 主体带影子 | 全部通过（影子被当成另一个主体，未保留） |
 | crossing | 两个主体路径交汇 | identification 未通过：交汇的那一帧两个主体被并成一个 |
 | pan | 镜头平移（反例） | failure_visible、residual、seam 未通过：没有拒绝，直接出了坏图 |
-| inplace | 原地动作（反例） | failure_visible 等未通过：底板里留着主体，没有任何提示 |
+| inplace | 原地起跳（反例） | failure_visible 等未通过：底板里留着站立的主体，没有任何提示 |
 
 尚未完成：10 组公开固定机位体育视频的基线。云端环境访问不了 Pexels，需要在 Mac 上下载和抽帧后再跑。

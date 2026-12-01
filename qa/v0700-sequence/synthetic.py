@@ -40,8 +40,8 @@ def make(kind, seed=0, size=(240, 384), count=24, noise=2.):
         t = index / (count - 1)
         plate = wide[:, index * 8:index * 8 + width] if kind == 'pan' else scene
         image, label = plate.copy(), np.zeros(size, np.uint8)
-        if kind == 'inplace':
-            cx, cy = width * .5 + 3 * np.sin(index), floor - height * .16 - 2 * np.cos(index * 1.7)
+        if kind == 'inplace':    # stands, jumps straight up for 40% of the burst, lands on the same spot
+            cx, cy = width * .5, floor - height * .16 - (height * .3 if .4 <= t < .8 else 0)
         else:
             cx, cy = width * (.1 + .8 * t), floor - height * .16 - height * .3 * np.sin(np.pi * t)
         centre = (round(cx), round(cy))
