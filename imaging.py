@@ -114,7 +114,7 @@ def encode(x):
 
 
 
-def protect_reference(blended, ref, roi, feather):
+def protect_reference(blended, ref, roi, feather, ref_linear=None):
     """Blend the selected main-frame region in place with bounded temporaries.
 
     Composer owns this float32 output. The uint8 reference is read-only. Match
@@ -131,7 +131,7 @@ def protect_reference(blended, ref, roi, feather):
     for y in range(y1, y2, 128):
         end = min(y+128, y2)
         target = blended[y:end, x1:x2]
-        source = linear(ref[y:end, x1:x2])
+        source = linear(ref[y:end, x1:x2]) if ref_linear is None else ref_linear[y:end, x1:x2]
         if radius <= 0:
             target[:] = source
         else:
@@ -164,7 +164,7 @@ class AlignmentFramesFailed(ValueError):
 
 
 def align_to(ref, img, *, exclude_roi=None, linear_output=False, diagnostics=None,
-             reference_cache=None, perspective=None, camera_perspective=None):
+             reference_cache=None, perspective=None, camera_perspective=None, linear_source=None):
     from stacking import AlignmentUncertain, estimate_alignment
     h, w = ref.shape[:2]
     ones = np.ones((h, w), np.float32)
@@ -192,7 +192,7 @@ def align_to(ref, img, *, exclude_roi=None, linear_output=False, diagnostics=Non
             raise ValueError('透视对齐后重叠区域不足 60%')
     # Decode gamma before interpolation, and quantize only once at export.
     del ones
-    warped = warp(linear(img), mat, (w, h), flags=cv2.INTER_LINEAR)
+    warped = warp(linear(img) if linear_source is None else linear_source, mat, (w, h), flags=cv2.INTER_LINEAR)
     report['coverage_fraction'] = round(float(valid.mean()), 6)
     if diagnostics is not None:
         diagnostics.update(report)
@@ -264,13 +264,15 @@ class Composer:
         if type(align) is not bool or type(preview) is not bool:
             raise ValueError('对齐和预览开关须为布尔值')
         output_format = params.get('format', 'jpg')
-        if output_format not in ('jpg', 'jpeg', 'png'):
-            raise ValueError('导出格式仅支持 JPEG 或 PNG')
+        if output_format not in ('jpg', 'jpeg', 'png', 'tiff16'):
+            raise ValueError('导出格式仅支持 JPEG、PNG 或原尺寸 16 位 TIFF')
         fusion = params.get('fusion', 'smooth')
         if fusion not in ('smooth', 'clean', 'deghost'):
             raise ValueError('请选择连续拖影、清除偶发物体或人物去重影')
         if mode == 'portrait' and fusion != 'smooth':
             raise ValueError('运动处理仅用于长曝光')
+        if output_format == 'tiff16' and (mode != 'long' or fusion != 'smooth'):
+            raise ValueError('原尺寸 16 位 TIFF 目前只用于计算长曝光的连续拖影')
         if fusion == 'clean' and len(ids) < 5:
             raise ValueError('清除偶发物体至少需要 5 张照片，建议 8–15 张')
         shadow_cleanup = params.get('shadow_cleanup', False)
@@ -329,12 +331,20 @@ class Composer:
             assets.append({'id':aid,'name':a['name'],'sha':a['sha']})
         if len(set(dimensions)) != 1:
             raise ValueError('照片尺寸或 EXIF 方向不一致，请选择同一组照片')
+        # Fail in seconds, before decoding anything, if the result cannot be
+        # written or the full-size working set would not fit this computer.
+        from job_resources import check_disk, check_memory, output_size
+        saved_format = 'jpg' if preview or output_format == 'jpeg' else output_format
+        out_w, out_h = output_size(*dimensions[0], saved_format, preview)
+        check_disk(self.lib.root / 'exports', out_w, out_h, saved_format)
+        if saved_format == 'tiff16':
+            check_memory(out_w, out_h)
         if brush:
             # Check the exact processing grid, not a thumbnail approximation:
             # subpixel erasing may otherwise hide the last selected fine line.
             from brush_mask import rasterize_frame
             source_w, source_h = dimensions[0]
-            scale = min(1., (1400 if preview else 4000) / max(source_w, source_h))
+            scale = min(1., (1400 if preview else 4000 if output_format != 'tiff16' else max(source_w, source_h)) / max(source_w, source_h))
             brush_shape = (max(1, round(source_h*scale)), max(1, round(source_w*scale)))
             if not any(rasterize_frame(brush, aid, brush_shape,
                     base=self.tracker.mask(tracking_record, aid, brush_shape) if tracking_record else None).any()
@@ -394,18 +404,32 @@ class Composer:
                 tracking_record = self.tracker.resolve(brush['tracking'], params['ids'],
                     expected_manifest_sha256=params['brush_tracking_manifest_sha256'])
             ids = params['ids']
-            max_side = 1400 if params['preview'] else 4000
+            high_depth = params['format'] == 'tiff16' and not params['preview']
+            max_side = 1400 if params['preview'] else None if high_depth else 4000
             def load(index):
                 self.control.checkpoint(jid,'preparing')
                 asset = self.lib.asset(ids[index])
                 if digest(asset['path']) != params['inputs'][index]['sha']:
                     raise ValueError('原片内容已变化，请恢复原片或重新导入后合成')
+                if high_depth:
+                    from compose_decode import open_linear
+                    pixels = open_linear(asset['path'], max_side)
+                    self.control.checkpoint(jid)
+                    # Alignment estimates on an 8-bit rendition; fusion uses full precision.
+                    return encode(pixels), pixels
                 rgb=read_rgb(asset['path'], max_side)
                 self.control.checkpoint(jid)
                 return rgb
-            ref = load(0)
+            ref_linear = None
+            if high_depth:
+                ref, ref_linear = load(0)
+                acc = ref_linear.copy() if params['protect_roi'] else ref_linear
+                if not params['protect_roi']:
+                    ref_linear = None
+            else:
+                ref = load(0)
+                acc = linear(ref)
             h, w = ref.shape[:2]
-            acc = linear(ref)
             count = np.ones((h, w), np.float32)
             coverage_weight = seam_confidence = None
             clean_roi = params['clean_roi']
@@ -484,6 +508,9 @@ class Composer:
             alignment_failures = []
             for index, aid in enumerate(ids[1:], 1):
                 im = load(index)
+                im_linear = None
+                if high_depth:
+                    im, im_linear = im
                 if im.shape != ref.shape:
                     raise ValueError('照片尺寸或方向不一致')
                 source_rgb = im if masker else None
@@ -496,13 +523,14 @@ class Composer:
                         im, valid, mat = align_to(ref, im,
                             exclude_roi=params['protect_roi'] or params['roi'],
                             linear_output=params['mode']=='long',diagnostics=report,reference_cache=reference_cache,
-                            **perspective_options)
+                            linear_source=im_linear,**perspective_options)
+                        im_linear = None
                     except ValueError as error:
                         # Keep checking the remaining frames so the user sees
                         # every unalignable source at once; nothing is fused.
                         alignment_failures.append({'index':index,'id':aid,
                             'name':params['inputs'][index].get('name',''),'reason':str(error)})
-                        del im, source_rgb
+                        del im, source_rgb, im_linear
                         self.control.checkpoint(jid)
                         self.lib.execute('UPDATE jobs SET progress=? WHERE id=?', (.65 * index / len(ids), jid))
                         continue
@@ -516,7 +544,8 @@ class Composer:
                 else:
                     valid, mat = np.ones((h, w), bool), None
                     if params['mode'] == 'long':
-                        im = linear(im)
+                        im = linear(im) if im_linear is None else im_linear
+                        im_linear = None
                 if masker:
                     self.control.checkpoint(jid,'detecting')
                     masker.set_reference_transform(mat)
@@ -661,11 +690,16 @@ class Composer:
                     blended=mean
                     del mean,acc,mask
                 if params['protect_roi']:
-                    protect_reference(blended, ref, params['protect_roi'], params['feather'])
+                    protect_reference(blended, ref, params['protect_roi'], params['feather'],
+                                      **({'ref_linear': ref_linear} if ref_linear is not None else {}))
+                    ref_linear = None
                 if detail is not None:
                     fusion_report['static_detail_region']=detail.finish(blended)
                 # Average only measured pixels. A reference-only border stays reference.
                 result = encode(blended)
+                if high_depth:
+                    from hidepth import encode16
+                    result_high = encode16(blended)
             else:
                 x1, y1, x2, y2 = params['roi']
                 x1, x2 = int(x1 * w), int(x2 * w)
@@ -687,17 +721,19 @@ class Composer:
             if candidate is not None:
                 del candidate
             profile = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
-            options = {'format':'PNG'} if params['format']=='png' else {'format':'JPEG','quality':88 if params['preview'] else 97,'subsampling':0}
+            options = {'format':'PNG'} if params['format']=='png' else {'format':'TIFF16'} if high_depth else {'format':'JPEG','quality':88 if params['preview'] else 97,'subsampling':0}
             recipe = dict(params, transforms=matrices, width=w, height=h,
                           version=APP_VERSION, alignment_revision=self.alignment_revision,
-                          color_space='sRGB',working_bits=32, input_bits=8, output_bits=8,
+                          color_space='sRGB',working_bits=32, input_bits=16 if high_depth else 8, output_bits=16 if high_depth else 8,
+                          full_size=high_depth,
                           alignment=reports, fusion_report=fusion_report,
                           reference={'format':'png','width':w,'height':h,'resolution':'output'},
                           coverage_min=coverage_min,coverage_max=coverage_max,
-                          note=(('主图选区已按双向运动传播，逐来源使用确认后的红色遮罩与手工修正；琥珀候选未用于清除，新露出的腿脚、轮架及独立阴影仍须检查。' if tracking_record else '画笔只排除对应来源中确认涂选的像素，不自动跟踪到其他帧。')+'全部来源均被遮住时保留原采样，请检查残留。' if brush else '')+('已启用保留流水：排除人像后平均所有可见背景，不剔除水花变化；漏识别人像及阴影仍可能残留，遮挡处的有效曝光时间较短。' if params.get('preserve_motion') else '')+('人像排除后从其他帧的真实背景融合；所有帧均被遮挡时保留原采样，不进行补画。' if params.get('remove_people') else '')+('仅在清除选区内去人，选区外保留连续拖影。' if params.get('clean_roi') else '')+('静态细节区单独对齐和平均通过本区校验的真实来源；每像素至少三份有效未被模型排除的采样，支持不足保留原融合；框外保持原连续融合，不补画或锐化。' if params.get('detail_roi') else '')+('人物去重影以选片第 1 张的姿态为准，在背景一致处累积降噪；不移除主图人物，不重建未露出的背景，运动处可能保留主图噪点或模糊。' if params['fusion']=='deghost' else '')+'对齐避开保护／合照替换选区；保护区域取主图。线性光 32 位浮点融合，输入与输出 8 位。'+(('保留流水逐帧累积；已启用附着阴影检查，只对有限脚部区域重读已核验原片并使用临时局部缓存。' if params.get('shadow_cleanup') else '保留流水使用内存逐帧累积，无整组图像磁盘缓存。') if params.get('preserve_motion') else '普通清除临时缓存为 16 位浮点。')+'预览 1400px，成片最长边 4000px。'+('人像清除需要至少一帧露出真实背景，更多清晰采样更可靠。' if params.get('remove_people') else '普通清除适合背景在多数帧可见的静态场景。')+('需要水流拖影时使用连续拖影、保留流水选项，或将水面留在局部清除选区之外。' if not params.get('preserve_motion') else ''))
+                          note=(('主图选区已按双向运动传播，逐来源使用确认后的红色遮罩与手工修正；琥珀候选未用于清除，新露出的腿脚、轮架及独立阴影仍须检查。' if tracking_record else '画笔只排除对应来源中确认涂选的像素，不自动跟踪到其他帧。')+'全部来源均被遮住时保留原采样，请检查残留。' if brush else '')+('已启用保留流水：排除人像后平均所有可见背景，不剔除水花变化；漏识别人像及阴影仍可能残留，遮挡处的有效曝光时间较短。' if params.get('preserve_motion') else '')+('人像排除后从其他帧的真实背景融合；所有帧均被遮挡时保留原采样，不进行补画。' if params.get('remove_people') else '')+('仅在清除选区内去人，选区外保留连续拖影。' if params.get('clean_roi') else '')+('静态细节区单独对齐和平均通过本区校验的真实来源；每像素至少三份有效未被模型排除的采样，支持不足保留原融合；框外保持原连续融合，不补画或锐化。' if params.get('detail_roi') else '')+('人物去重影以选片第 1 张的姿态为准，在背景一致处累积降噪；不移除主图人物，不重建未露出的背景，运动处可能保留主图噪点或模糊。' if params['fusion']=='deghost' else '')+'对齐避开保护／合照替换选区；保护区域取主图。'+('线性光 32 位浮点融合，按来源原有精度读取（16 位 TIFF/PNG、HEIF、RAW），原尺寸输出 16 位 TIFF（sRGB，内嵌配置）。' if high_depth else '线性光 32 位浮点融合，输入与输出 8 位。')+(('保留流水逐帧累积；已启用附着阴影检查，只对有限脚部区域重读已核验原片并使用临时局部缓存。' if params.get('shadow_cleanup') else '保留流水使用内存逐帧累积，无整组图像磁盘缓存。') if params.get('preserve_motion') else '普通清除临时缓存为 16 位浮点。')+('预览 1400px，成片为原尺寸。' if high_depth else '预览 1400px，成片最长边 4000px。')+('人像清除需要至少一帧露出真实背景，更多清晰采样更可靠。' if params.get('remove_people') else '普通清除适合背景在多数帧可见的静态场景。')+('需要水流拖影时使用连续拖影、保留流水选项，或将水面留在局部清除选区之外。' if not params.get('preserve_motion') else ''))
             from export_bundle import save_export_bundle
             self.control.begin_save(jid)
-            out = save_export_bundle(self.lib.root / 'exports', jid, result, ref, recipe, options, profile)
+            out = save_export_bundle(self.lib.root / 'exports', jid, result_high if high_depth else result, ref, recipe, options, profile,
+                                     display=result if high_depth else None)
             self.lib.execute("UPDATE jobs SET status='done',progress=1,output=? WHERE id=?", (str(out), jid))
             if fusion_report.get('fallback_pixels', 0):
                 self.lib.event(f"清除模式有 {fusion_report['fallback_pixels']} 个像素缺少一致采样，已保留主图，请检查残影", 'warning')

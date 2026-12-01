@@ -80,7 +80,7 @@
    this.title.textContent=(job.preview?'预览':'成片')+'对照 · '+job.id.slice(0,6);
    for(const button of Object.values(this.buttons))button.disabled=true;
    if(!this.root.open)this.root.showModal();
-   this.result.src='/export/'+encodeURIComponent(job.id);
+   this.result.src='/export/'+encodeURIComponent(job.id)+'?file=display';
    if(job.can_compare)this.reference.src=this.result.src+'?file=reference';else this.reference.removeAttribute('src');
    try{
     await Promise.all([this.result.decode(),...(job.can_compare?[this.reference.decode()]:[])]);
@@ -434,7 +434,7 @@ function renderJobList(jobs,container,empty='先生成预览，确认选区后�
   const failed=Array.isArray(j.alignment_failures)&&j.alignment_failures.length?j.alignment_failures:null;
   const sameSelection=failed&&Array.isArray(j.ids)&&j.ids.length===selected.length&&j.ids.every((id,i)=>id===selected[i]);
   const failedList=failed?'<ul class="job-failures">'+failed.map(f=>'<li><span>第 '+(f.index+1)+' 张 · '+esc(f.name||f.id)+'</span><button type="button" class="text-btn" data-review-failed="'+esc(j.id)+'" data-failed-id="'+esc(f.id)+'">100% 查看 ↗</button></li>').join('')+'</ul>'+(j.alignment_can_exclude?(sameSelection?'<button type="button" class="button secondary" data-exclude-failed="'+esc(j.id)+'">从选片中排除这 '+failed.length+' 张</button>':'<p class="subtle">当前选片已变化，如需排除请回到这组照片。</p>'):''):'';
-  return '<div class="job card" data-job-row="'+esc(j.id)+'">'+(j.status==='done'?'<img class="job-thumb" data-result="'+esc(j.id)+'" src="/export/'+esc(j.id)+'" alt="合成结果">':'')+'<div class="job-info"><h4 tabindex="-1">'+esc(title)+'</h4><p>'+esc(message||j.error||(j.status==='cancelling'?'等待当前步骤结束并释放资源，选片和草稿保留。':String(j.created||'').replace('T',' ')))+'</p>'+failedList+'</div>'+(actions?'<div class="job-actions">'+actions+'</div>':'')+'</div>';
+  return '<div class="job card" data-job-row="'+esc(j.id)+'">'+(j.status==='done'?'<img class="job-thumb" data-result="'+esc(j.id)+'" src="/export/'+esc(j.id)+'?file=display" alt="合成结果">':'')+'<div class="job-info"><h4 tabindex="-1">'+esc(title)+'</h4><p>'+esc(message||j.error||(j.status==='cancelling'?'等待当前步骤结束并释放资源，选片和草稿保留。':String(j.created||'').replace('T',' ')))+'</p>'+failedList+'</div>'+(actions?'<div class="job-actions">'+actions+'</div>':'')+'</div>';
  }).join(''):'<div class="empty"><p>'+esc(empty)+'</p></div>';
  for(const button of container.querySelectorAll('[data-compare],[data-view-result]'))button.onclick=()=>{const id=button.dataset.compare||button.dataset.viewResult;const job=rows.find(j=>j.id===id);if(job)comparison.open({...job,draftNotice:job.preview?previewDraftNotice(job):''});};
  for(const button of container.querySelectorAll('[data-review-failed]'))button.onclick=()=>{const job=rows.find(j=>j.id===button.dataset.reviewFailed);if(!job||typeof reviewViewer==='undefined'||!reviewViewer)return;const known=[...(libraryBrowser?.rows||[]),...(state?.assets||[])];const asset=id=>known.find(a=>a.id===id)||{id,name:(job.alignment_failures.find(f=>f.id===id)||{}).name||id,kind:'photo'};reviewFromLibrary=false;reviewViewer.open(button.dataset.failedId,[job.ids[0],...job.alignment_failures.map(f=>f.id)].map(asset),button);};
@@ -590,6 +590,7 @@ function composeProblem(){
  const assets=selected.map(id=>state.assets.find(a=>a.id===id));
  if(assets.some(a=>!a))return '部分选片不在当前列表，请回照片库重新选择。';
  if(assets.some(a=>! /\.(jpe?g|png|tiff?|heic|heif|hif|arw)$/i.test(a.name)))return '合成支持 JPEG、PNG、TIFF、HEIF 和 Sony ARW；请取消选中的视频或其他 RAW。';
+ if($('#export-format').value==='tiff16'&&(mode!=='long'||$('#fusion-mode').value!=='smooth'))return '原尺寸 16 位 TIFF 目前只用于计算长曝光的连续拖影；请改用 JPEG/PNG，或切换到连续拖影。';
  if(assets.some(a=>/\.arw$/i.test(a.name))&&!assets.every(a=>/\.arw$/i.test(a.name)))return 'ARW 请单独成组合成，不要和 JPEG、PNG、TIFF、HEIF 混选，否则色调不一致。';
  if(brushEditor?.enabled){
   if(mode!=='long'||$('#fusion-mode').value!=='clean')return '画笔移除需要计算长曝光的清除模式，或先关闭画笔选择。';

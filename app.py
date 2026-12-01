@@ -219,6 +219,9 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                         self.file(reference if reference.is_file() else output.with_name(jid + '.reference.jpg'))
                     elif kind == 'image':
                         self.file(output)
+                    elif kind == 'display':
+                        display = output.with_name(jid + '.display.jpg')
+                        self.file(display if display.is_file() else output)
                     else:
                         self.send({'error':'未知导出类型'},400)
             else:
