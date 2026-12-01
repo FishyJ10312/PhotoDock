@@ -37,6 +37,10 @@ def _size(region):
     return math.sqrt(region['area'])
 
 
+def _labels(region):
+    return region.get('labels', [region['label']])
+
+
 def _cost(prior, region, predicted, gap, speed_known, loose=False):
     """How badly a region continues a track, or None when it cannot. loose: for picking a lost track up again,
     when the region may have changed a lot (half hidden, or merged with something for a while)."""
@@ -101,15 +105,21 @@ def _stitch(tracks, order):
             best = None
             for b in tracks:
                 gap = order[b['frames'][0]] - order[a['frames'][-1]]
-                if b is a or id(b) in gone or not 1 <= gap <= STITCH_GAP:
+                # gap 0: on its last frame the region came apart, and the other piece is what carries on
+                if b is a or id(b) in gone or not 0 <= gap <= STITCH_GAP or len(b['frames']) < 2:
                     continue
-                cost = _cost(last, b['obs'][b['frames'][0]], np.add(last['centre'], velocity * gap), 1, True, loose=True)
+                cost = _cost(last, b['obs'][b['frames'][0]], np.add(last['centre'], velocity * gap), max(gap, 1), True,
+                             loose=True)
                 if cost is not None and (best is None or cost < best[0]):
                     best = (cost, b)
             if best is None:
                 break
+            shared = a['frames'][-1] if best[1]['frames'][0] == a['frames'][-1] else None
+            both = shared is not None and dict(last, labels=_labels(last) + _labels(best[1]['obs'][shared]))
             a['obs'].update(best[1]['obs'])
-            a['frames'] += best[1]['frames']
+            if shared is not None:
+                a['obs'][shared] = both
+            a['frames'] += [frame for frame in best[1]['frames'] if frame != shared]
             gone.add(id(best[1]))
     return [track for track in tracks if id(track) not in gone]
 
@@ -192,6 +202,7 @@ class Subjects:
                              'centre': [round(float(v)) for v in np.median(t['centres'], axis=0)]}
                             for t in self._ghosts(group[0])],
                  'travel_px': round(group[0]['span'], 1), 'size_px': round(group[0]['size'], 1),
+                 'shadow_share': round(group[0]['shadow'], 3),
                  'parts': len(group) - 1, 'shadow_parts': sum(t['shadow'] >= SHADOW_PART for t in group[1:])}
                 for sid, group in self.groups.items()]
 
@@ -239,7 +250,7 @@ class Subjects:
         if frame not in main['obs']:
             return None
         tracks = [t for t in self.groups[sid] if shadows or t is main or t['shadow'] < SHADOW_PART]
-        labels = [t['obs'][frame]['label'] for t in tracks if frame in t['obs']]
+        labels = [label for t in tracks if frame in t['obs'] for label in _labels(t['obs'][frame])]
         mask = np.isin(self.analysis.labels[frame], labels)
         if not shadows:
             # Best effort inside one connected region: drop shadow-like pixels, keep what stays in one piece.
@@ -269,7 +280,7 @@ class Subjects:
             raise ValueError('涂抹所在的照片没有参与合成')
         labels = self.analysis.labels[frame]
         touched = {int(label) for label in np.unique(labels[stroke & (labels > 0)])}
-        tracks = [t for t in self.tracks if frame in t['obs'] and t['obs'][frame]['label'] in touched]
+        tracks = [t for t in self.tracks if frame in t['obs'] and touched & set(_labels(t['obs'][frame]))]
         if not tracks:
             raise SequenceRefused('stroke_empty', '涂抹的位置没有识别到与背景不同的物体。'
                                   '请在主体清楚可见的一张照片上重新涂抹。')

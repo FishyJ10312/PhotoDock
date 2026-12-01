@@ -28,7 +28,7 @@ OVERLAP_CROWDED = .4        # the most two moments may share when the requested 
 DIFFERENCE_FLOOR = 6.       # sRGB codes; below this a difference is noise or compression
 UNSTABLE_CODES = 5.         # typical difference from the plate above this: the background itself is changing
 FLICKER_FACTOR = 3.         # a pixel must differ by this many times its usual flicker to count as foreground
-NOISE_FACTOR = 3.           # a difference must exceed this many times the frame's typical one
+NOISE_FACTOR = (3., 12.)    # times the frame's typical difference: to belong to a region, and to start one
 SHADOW_RANGE = (.1, .92)    # brightness relative to the plate that can be a cast shadow
 SHADOW_TINT = .2            # largest change of colour balance a shadow may show ...
 SHADOW_SKY = (.3, .6)       # ... plus this much less red and more blue: a shadow in sunlight is lit by the sky
@@ -56,20 +56,22 @@ def foreground_mask(difference, valid, flicker=None):
     flicker: how much a pixel typically changes from one frame to the next;
     leaves, water and blinking lights raise their own threshold instead of
     becoming subject.
-    Hysteresis keeps a faint edge only when it belongs to a clearly different
-    region. Also returns the typical (median) difference the threshold adapts
+    Hysteresis: a region has to contain plainly different pixels, and then
+    takes in the faintly different ones attached to them (a dark leg against
+    dark grass), which on their own would be noise. Also returns the typical (median) difference the threshold adapts
     to: when that is large the whole background differs and the mask means little.
     """
     measured = difference[valid]
     if not measured.size:
         return np.zeros(valid.shape, bool), 0.
     typical = float(np.median(measured))
-    low = max(DIFFERENCE_FLOOR, NOISE_FACTOR * typical)
+    low, high = (max(floor, factor * typical) for floor, factor in
+                 zip((DIFFERENCE_FLOOR, 2 * DIFFERENCE_FLOOR), NOISE_FACTOR))
     if flicker is not None:
-        low = np.maximum(low, FLICKER_FACTOR * flicker)
+        low, high = np.maximum(low, FLICKER_FACTOR * flicker), np.maximum(high, 2 * FLICKER_FACTOR * flicker)
     weak = ((difference > low) & valid).astype(np.uint8)
     _, labels = cv2.connectedComponents(weak, connectivity=8)
-    strong = np.unique(labels[(difference > 2 * low) & valid])
+    strong = np.unique(labels[(difference > high) & valid])
     kept = np.isin(labels, strong[strong > 0]).astype(np.uint8)
     kept = cv2.morphologyEx(kept, cv2.MORPH_CLOSE, _ellipse(edge_radius(valid.shape)))
     contours, _ = cv2.findContours(kept, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
