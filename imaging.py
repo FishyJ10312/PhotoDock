@@ -257,6 +257,10 @@ class Composer:
             raise ValueError('合成参数必须为对象')
         ids = params.get('ids', [])
         mode = params.get('mode', 'long')
+        if mode == 'sequence':
+            # Time composite has its own options and checks; the job bookkeeping is shared.
+            import sequence_job
+            return self._start(mode, sequence_job.validate(self.lib, params, APP_VERSION))
         if mode not in ('long', 'portrait'):
             raise ValueError('此合成模式尚未开放')
         if not isinstance(ids, list) or not 2 <= len(ids) <= 30 or not all(isinstance(i, str) for i in ids) or len(set(ids)) != len(ids):
@@ -385,6 +389,9 @@ class Composer:
             params['remove_brush'] = brush
             if tracking_record:
                 params['brush_tracking_manifest_sha256'] = self.tracker.manifest_sha256(tracking_record['id'])
+        return self._start(mode, params)
+
+    def _start(self, mode, params):
         if not self.busy.acquire(blocking=False):
             raise ValueError('已有合成或画笔追踪任务正在运行，请等待完成')
         jid = uuid.uuid4().hex
@@ -404,7 +411,39 @@ class Composer:
             raise
         return jid
 
+    def _run_sequence(self, jid, params):
+        import sequence_job
+        from sequence_composite import SequenceRefused
+        cancelled = False
+        try:
+            self.control.started(jid, lambda: self.lib.execute("UPDATE jobs SET status='running' WHERE id=?", (jid,)))
+            out, warnings = sequence_job.run(self, jid, params)
+            self.lib.execute("UPDATE jobs SET status='done',progress=1,output=? WHERE id=?", (str(out), jid))
+            for code in warnings:
+                self.lib.event('时间合成：' + sequence_job.WARNINGS.get(code, code), 'warning')
+            self.lib.event(('预览完成：' if params['preview'] else '合成完成：') + '时间合成')
+        except CompositionCancelled:
+            cancelled = True
+        except SequenceRefused as refusal:
+            # The code lets the interface offer what helps: an empty shot, a smear, fewer moments.
+            self.lib.execute("UPDATE jobs SET status='error',error=?,params=? WHERE id=?",
+                             (str(refusal), json.dumps(dict(params, refusal=refusal.code)), jid))
+            self.lib.event('时间合成未完成：' + str(refusal), 'warning')
+        except Exception as e:
+            self.lib.execute("UPDATE jobs SET status='error',error=? WHERE id=?", (str(e), jid))
+            self.lib.event('时间合成未完成：' + str(e), 'warning')
+        finally:
+            try:
+                if cancelled:
+                    self.lib.execute("UPDATE jobs SET status='cancelled',output='',error='' WHERE id=?", (jid,))
+                    self.lib.event('已停止合成，原片、草稿与已完成成片保留', 'info')
+            finally:
+                self.control.retire(jid)
+                self.busy.release()
+
     def _run(self, jid, params):
+        if params.get('mode') == 'sequence':
+            return self._run_sequence(jid, params)
         stack = None
         motion_merge = None
         masker = None
