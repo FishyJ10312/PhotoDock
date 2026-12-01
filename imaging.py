@@ -271,6 +271,11 @@ class Composer:
             raise ValueError('请选择连续拖影、清除偶发物体或人物去重影')
         if mode == 'portrait' and fusion != 'smooth':
             raise ValueError('运动处理仅用于长曝光')
+        match_exposure = params.get('match_exposure', False)
+        if type(match_exposure) is not bool:
+            raise ValueError('曝光匹配选项须为布尔值')
+        if match_exposure and (mode != 'long' or fusion != 'smooth'):
+            raise ValueError('帧间曝光和白平衡匹配目前只用于计算长曝光的连续拖影')
         if output_format == 'tiff16' and (mode != 'long' or fusion != 'smooth'):
             raise ValueError('原尺寸 16 位 TIFF 目前只用于计算长曝光的连续拖影')
         if fusion == 'clean' and len(ids) < 5:
@@ -364,7 +369,7 @@ class Composer:
                 raise ValueError('静态细节区过大，请只框选一处车架、墙面或建筑（不超过画面四分之一）')
         params = {'ids':list(ids),'mode':mode,'align':align,'preview':preview,
                   'format':'jpg' if preview or output_format == 'jpeg' else output_format,
-                  'feather':feather,'roi':roi,'protect_roi':protect_roi,'inputs':assets,'fusion':fusion,'shadow_cleanup':shadow_cleanup,'remove_people':remove_people,'small_people':small_people,'preserve_motion':preserve_motion,'clean_roi':clean_roi,'detail_roi':detail_roi,
+                  'feather':feather,'roi':roi,'protect_roi':protect_roi,'match_exposure':match_exposure,'inputs':assets,'fusion':fusion,'shadow_cleanup':shadow_cleanup,'remove_people':remove_people,'small_people':small_people,'preserve_motion':preserve_motion,'clean_roi':clean_roi,'detail_roi':detail_roi,
                   'comparison_reference':'png_output','input_resampling':'linear_area_v1','version':APP_VERSION}
         if brush is not None:
             params['remove_brush'] = brush
@@ -506,6 +511,11 @@ class Composer:
                         verify_every_frame=bool(masker or brush))
             candidate = None
             alignment_failures = []
+            exposure_reference = None
+            exposure_excluded = []
+            if params.get('match_exposure'):
+                from exposure_match import sample as exposure_sample
+                exposure_reference = exposure_sample(acc)
             for index, aid in enumerate(ids[1:], 1):
                 im = load(index)
                 im_linear = None
@@ -613,6 +623,23 @@ class Composer:
                                 if coverage_weight is not None:
                                     coverage_weight += valid
                     else:
+                        if exposure_reference is not None:
+                            from exposure_match import apply as apply_gains, channel_gains, sample as exposure_sample
+                            gains, match_report = channel_gains(exposure_reference, exposure_sample(im), valid[::4, ::4])
+                            if gains is not None:
+                                if np.any(gains > 1):
+                                    from exposure_match import unclipped
+                                    keep = unclipped(im)
+                                    match_report['clipped_pixels_excluded'] = int(np.count_nonzero(valid & ~keep))
+                                    valid = valid & keep
+                                    del keep
+                                apply_gains(im, gains)
+                            elif match_report.get('out_of_range'):
+                                # Averaging an unmatched bracket or flash frame shifts the whole result.
+                                match_report['excluded'] = True
+                                exposure_excluded.append(index)
+                                valid = np.zeros_like(valid)
+                            report['exposure_match'] = match_report
                         im *= valid[..., None]
                         acc += im
                     count += valid
@@ -622,6 +649,11 @@ class Composer:
                 self.lib.execute('UPDATE jobs SET progress=? WHERE id=?', (.65 * index / len(ids), jid))
             if alignment_failures:
                 raise AlignmentFramesFailed(alignment_failures, len(ids), params)
+            if exposure_excluded and len(exposure_excluded) == len(ids) - 1:
+                from exposure_match import RANGE_TEXT
+                raise ValueError('第 ' + '、'.join(str(i + 1) for i in exposure_excluded) +
+                                 ' 张与主图曝光差超出自动匹配范围（' + RANGE_TEXT + '），没有可与主图合成的照片。'
+                                 '请检查是否开启了包围曝光，或换一张亮度居中的主图，也可以关闭曝光匹配按原样平均。')
             if brush and not any(frame['source_selected_pixels'] for frame in manual_frames):
                 raise ValueError('画笔选区已全部擦除，请重新涂选并确认')
             if params['mode'] == 'long':
@@ -658,6 +690,13 @@ class Composer:
                 else:
                     blended = acc / count[..., None]
                     del acc
+                if exposure_reference is not None:
+                    fusion_report['exposure_match'] = {
+                        'method': 'per-channel median gain on static background; -2 EV to +1 EV, clipped highlights of brighter frames left out',
+                        'frames_adjusted': sum(1 for r in reports if r.get('exposure_match', {}).get('applied')),
+                        'frames_excluded': list(exposure_excluded),
+                        'frames_left_unchanged': [i for i, r in enumerate(reports) if r.get('exposure_match') and not r['exposure_match'].get('applied') and not r['exposure_match'].get('excluded')]}
+                    exposure_reference = None
                 if masker or brush:
                     fusion_report['exclusion_sampling'] = 'linear_positive_coverage_v1'
                 if masker:
@@ -735,6 +774,9 @@ class Composer:
             out = save_export_bundle(self.lib.root / 'exports', jid, result_high if high_depth else result, ref, recipe, options, profile,
                                      display=result if high_depth else None)
             self.lib.execute("UPDATE jobs SET status='done',progress=1,output=? WHERE id=?", (str(out), jid))
+            if fusion_report.get('exposure_match', {}).get('frames_excluded'):
+                self.lib.event('曝光匹配：第 ' + '、'.join(str(i + 1) for i in fusion_report['exposure_match']['frames_excluded']) +
+                               ' 张与主图曝光差超出自动匹配范围，未参与合成', 'warning')
             if fusion_report.get('fallback_pixels', 0):
                 self.lib.event(f"清除模式有 {fusion_report['fallback_pixels']} 个像素缺少一致采样，已保留主图，请检查残影", 'warning')
             self.lib.event(('预览完成：' if params['preview'] else '合成完成：') + ('计算长曝光' if params['mode'] == 'long' else '合照区域救片'))

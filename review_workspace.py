@@ -63,6 +63,8 @@ def set_rating(lib, request):
 
 CHECKS=('align','protect','people','small_people','preserve_motion','clean_region','shadow','detail')
 OPTIONS=set(CHECKS)|{'mode','fusion','format','feather'}
+# Switches added after draft version 1; drafts saved before them omit the key and restore the default.
+LATER_CHECKS=('match_exposure',)
 
 
 def numeric(x,low,high):
@@ -75,7 +77,7 @@ def validate_draft(value):
     ids=value['ids'];o=value['options'];roi=value['roi'];brush=value['brush']
     if not isinstance(ids,list) or len(ids)>30 or not all(valid_id(i) for i in ids) or len(set(ids))!=len(ids):
         raise ValueError('草稿最多保存30张不重复的照片')
-    if not isinstance(o,dict) or set(o)!=OPTIONS or any(type(o[k]) is not bool for k in CHECKS) or o['mode'] not in ('long','portrait') or o['fusion'] not in ('smooth','clean','deghost') or o['format'] not in ('jpg','png','tiff16') or not numeric(o['feather'],0,25):
+    if not isinstance(o,dict) or not OPTIONS<=set(o)<=OPTIONS|set(LATER_CHECKS) or any(type(o[k]) is not bool for k in CHECKS+tuple(k for k in LATER_CHECKS if k in o)) or o['mode'] not in ('long','portrait') or o['fusion'] not in ('smooth','clean','deghost') or o['format'] not in ('jpg','png','tiff16') or not numeric(o['feather'],0,25):
         raise ValueError('草稿处理参数无效')
     if roi is not None and (not ids or not isinstance(roi,list) or len(roi)!=4 or not all(numeric(x,0,1) for x in roi) or roi[0]>roi[2] or roi[1]>roi[3]):
         raise ValueError('草稿框选区域无效')
