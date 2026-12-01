@@ -1,7 +1,7 @@
 """Exercise the reusable caller with frozen historical evidence; no QA imports in it."""
 from pathlib import Path
 import json,hashlib,sys,time,resource
-Q=Path(__file__).resolve().parent;W=Q.parents[1];sys.path.insert(0,str(W))
+Q=Path(__file__).resolve().parent;W=Q.parents[1];sys.path.insert(0,str(W));sys.path.insert(0,str(W/'research'))
 import cv2,numpy as np
 from imaging import warp_exclusion_mask
 from evidence_review import run_review

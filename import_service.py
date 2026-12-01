@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import shutil
 import signal
 import sqlite3
 import stat
@@ -21,6 +22,43 @@ from import_progress import TransferMeter, ShaReadPipe
 from card_import import proof_current, _valid_sha
 from rating_io import rating_guard
 import import_ledger
+
+SPACE_MARGIN = 512 * 1024 ** 2
+STAGING_MARGIN = 256 * 1024 ** 2
+
+
+def _free_bytes(path):
+    try:
+        return shutil.disk_usage(path).free
+    except OSError:
+        return None
+
+
+def _size_text(value):
+    for unit in ('B', 'KB', 'MB', 'GB'):
+        if value < 1024 or unit == 'GB':
+            return (f'{value:.0f} {unit}' if unit == 'B' else f'{value:.1f} {unit}')
+        value /= 1024
+
+
+def space_problem(destination, data_root, entries):
+    """Explain why the chosen files may not fit, or return ''.
+
+    Duplicates are only known after reading, so the whole selection is
+    counted; an offline destination is reported later by the archive step.
+    """
+    needed = sum(entry['bytes'] for entry in entries)
+    free = _free_bytes(destination)
+    if free is not None and free < needed + SPACE_MARGIN:
+        return (f'原片位置剩余 {_size_text(free)}，本次所选最多需要 {_size_text(needed)}（另留 512 MB 余量）。'
+                '请释放空间、减少所选文件或更换原片位置后再导入；已归档过的重复文件开始前无法排除。')
+    largest = max((entry['bytes'] for entry in entries), default=0)
+    staging = _free_bytes(data_root)
+    if staging is not None and staging < largest + STAGING_MARGIN:
+        return (f'PhotoDock 数据目录剩余 {_size_text(staging)}，不足以暂存本次最大的文件（{_size_text(largest)}）。'
+                '请释放启动磁盘空间后再导入。')
+    return ''
+
 
 ENTRY_FIELDS = ('source_key','name','kind','bytes','captured','rating','protected','slot')
 MERGE_BATCH_SIZE = 128
@@ -326,7 +364,8 @@ class ImportService:
         if len(entries)>100000:
             raise ValueError('符合条件文件过多，请缩小日期或类型范围后扫描')
         summary={'total':len(eligible),'source_total':len(all_entries),'selected':len(entries),
-                 'unknown':unknown,'photos':photos,'videos':videos,'bytes':total_bytes}
+                 'unknown':unknown,'photos':photos,'videos':videos,'bytes':total_bytes,
+                 'destination_free':_free_bytes(self.lib.config['library'])}
         if summary['unknown'] and filters['scope']!='all':
             warnings.append('日期不明的文件未自动选为当天，可切换全部查看')
         return {'entries':entries,'all_entries':all_entries,'summary':summary,'warnings':warnings,'identity':identity}
@@ -407,6 +446,8 @@ class ImportService:
             chosen, selection = self._selection(record, body)
             tid=uuid.uuid4().hex
             destination=self.lib.config['library']
+            problem=space_problem(destination,self.lib.root,chosen)
+            if problem:raise ValueError(problem)
             manifest={'identity':record.get('identity'),'scan_id':sid,'selection':selection}
             with self.lib.lock:
                 try:
