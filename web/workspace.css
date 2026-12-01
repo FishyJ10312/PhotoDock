@@ -318,3 +318,22 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
 #batch-report-dialog td small{display:block;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
 .batch-report-actions{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:14px;margin-top:8px}.batch-report-actions>span{flex:1}
 @media(max-width:600px){#batch-report-dialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:16px}.batch-report-actions{flex-wrap:wrap}.batch-report-actions>span{display:none}.batch-report-actions .button{flex:1}#batch-report-dialog .import-details-heading{flex-direction:column}}
+
+/* Time composite: its options and panel replace the long-exposure and group-photo controls. */
+#sequence-field, #sequence-panel { display: none; }
+#studio-view[data-studio-mode="sequence"] :is(#sequence-field, #sequence-panel) { display: block; }
+#studio-view[data-studio-mode="sequence"] :is(#fusion-field, #fusion-hint, #face-rescue-field, #people-field, #shadow-field, #match-exposure-field, #detail-field, label:has(#protect-check), label:has(#feather-input), .brush-entry, #canvas-empty, #roi-canvas, #roi-caption, #center-roi) { display: none; }
+#sequence-field [hidden], #sequence-panel [hidden] { display: none; }
+#sequence-canvas { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--surface-deep); touch-action: none; }
+#sequence-canvas.sequence-smearing { cursor: crosshair; outline: 2px solid var(--warning); outline-offset: 2px; }
+.sequence-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+#sequence-panel h3 { margin: 20px 0 4px; }
+.sequence-subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 8px 0 0; }
+.sequence-subject { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; min-width: 0; cursor: pointer; }
+.sequence-subject:has(input:checked) { border-color: var(--accent); background: var(--light); }
+.sequence-subject small { display: block; color: var(--muted); }
+.sequence-thumb { flex: none; width: 56px; height: 56px; border-radius: 4px; background: var(--surface-deep) no-repeat; }
+.sequence-moments { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.sequence-moment { min-width: 32px; min-height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink); font-size: 12px; cursor: pointer; }
+.sequence-moment[aria-pressed=true] { background: var(--accent); color: #192016; border-color: transparent; }
+.sequence-moment:disabled { opacity: .35; cursor: default; }

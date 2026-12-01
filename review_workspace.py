@@ -72,13 +72,15 @@ def numeric(x,low,high):
 
 
 def validate_draft(value):
-    # 'rescue' (group-photo replacement plan) was added later and is optional.
-    if not isinstance(value,dict) or not {'version','ids','options','roi','brush'}<=set(value)<={'version','ids','options','roi','brush','rescue'} or type(value['version']) is not int or value['version']!=1:
+    # 'rescue' (group-photo replacement plan) and 'sequence' (time composite options) were added later and are optional.
+    if not isinstance(value,dict) or not {'version','ids','options','roi','brush'}<=set(value)<={'version','ids','options','roi','brush','rescue','sequence'} or type(value['version']) is not int or value['version']!=1:
         raise ValueError('草稿格式不支持')
     ids=value['ids'];o=value['options'];roi=value['roi'];brush=value['brush']
-    if not isinstance(ids,list) or len(ids)>30 or not all(valid_id(i) for i in ids) or len(set(ids))!=len(ids):
-        raise ValueError('草稿最多保存30张不重复的照片')
-    if not isinstance(o,dict) or not OPTIONS<=set(o)<=OPTIONS|set(LATER_CHECKS) or any(type(o[k]) is not bool for k in CHECKS+tuple(k for k in LATER_CHECKS if k in o)) or o['mode'] not in ('long','portrait') or o['fusion'] not in ('smooth','clean','deghost') or o['format'] not in ('jpg','png','tiff16') or not numeric(o['feather'],0,25):
+    # A time composite takes up to 60 burst frames and one empty-scene photo; everything else 30.
+    sequence=isinstance(value['options'],dict) and value['options'].get('mode')=='sequence'
+    if not isinstance(ids,list) or len(ids)>(61 if sequence else 30) or not all(valid_id(i) for i in ids) or len(set(ids))!=len(ids):
+        raise ValueError('草稿最多保存%d张不重复的照片' % (61 if sequence else 30))
+    if not isinstance(o,dict) or not OPTIONS<=set(o)<=OPTIONS|set(LATER_CHECKS) or any(type(o[k]) is not bool for k in CHECKS+tuple(k for k in LATER_CHECKS if k in o)) or o['mode'] not in ('long','portrait','sequence') or o['fusion'] not in ('smooth','clean','deghost') or o['format'] not in ('jpg','png','tiff16') or not numeric(o['feather'],0,25):
         raise ValueError('草稿处理参数无效')
     if roi is not None and (not ids or not isinstance(roi,list) or len(roi)!=4 or not all(numeric(x,0,1) for x in roi) or roi[0]>roi[2] or roi[1]>roi[3]):
         raise ValueError('草稿框选区域无效')
@@ -102,7 +104,17 @@ def validate_draft(value):
     if track is not None and (not ids or not isinstance(track,dict) or set(track)!={'id','seed_sha256'} or not valid_id(track['id']) or not isinstance(track['seed_sha256'],str) or re.fullmatch('[0-9a-f]{64}',track['seed_sha256']) is None):
         raise ValueError('草稿追踪引用无效')
     validate_rescue(value.get('rescue'),len(ids))
+    validate_sequence(value.get('sequence'),sequence)
     return json.loads(json.dumps(value,allow_nan=False))
+
+
+def validate_sequence(options,sequence):
+    """Time composite options of a draft. Subjects, moments and smears belong to a preview and are not kept."""
+    if options is None and not sequence: return
+    if (not sequence or not isinstance(options,dict) or set(options)!={'count','shadows','order','empty_last'}
+            or type(options['count']) is not int or not 2<=options['count']<=60 or type(options['shadows']) is not bool
+            or options['order'] not in ('later','earlier') or type(options['empty_last']) is not bool):
+        raise ValueError('草稿的时间合成选项无效')
 
 
 def validate_rescue(rescue,frames):

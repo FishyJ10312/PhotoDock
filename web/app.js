@@ -370,6 +370,14 @@ function changeSelection(next){
  if(typeof renderCanvas==='function'&&view==='studio')renderCanvas();
  return true;
 }
+// A click toggles one photo; Shift+click adds every photo shown between the last clicked one and this one,
+// in the order the library shows them (a 60-frame burst is otherwise 60 clicks).
+function selectionAfterClick(id,range){
+ const rows=(libraryBrowser?libraryBrowser.rows:state.assets).map(a=>a.id),from=rows.indexOf(selectionAfterClick.last),to=rows.indexOf(id);
+ selectionAfterClick.last=id;
+ if(range&&from>=0&&to>=0&&from!==to){const span=rows.slice(Math.min(from,to),Math.max(from,to)+1);return [...selected,...span.filter(x=>!selected.includes(x))];}
+ return selected.includes(id)?selected.filter(x=>x!==id):[...selected,id];
+}
 function studioSelectionAction(id,action){
  if(studioSelectionBusy())return false;
  const index=selected.indexOf(id);if(index<0)return false;
@@ -418,7 +426,7 @@ function renderAssets(){
  if(!state)return;
  const grid=$('#library-grid'),focusId=document.activeElement?.closest?.('#library-grid .photo')?.dataset.id;
  grid.setAttribute('tabindex','-1');
- renderRecentBatches(); $('#dropzone').classList.toggle('hidden',state.assets.length>0); $('#library-grid').innerHTML=(libraryBrowser?libraryBrowser.rows:state.assets).map(a=>photo(a,true)).join(''); $('#library-empty').classList.toggle('hidden',libraryBrowser?libraryBrowser.rows.length>0||libraryBrowser.loading||!libraryBrowser.display:state.assets.length>0); $('#selection-label').textContent=selected.length?`已选择 ${selected.length} 张 · 第 1 张为主图`:'尚未选择照片'; document.querySelectorAll('.photo').forEach(el=>el.onclick=()=>{if(!el.dataset.select){showView('library');return;}if(batchRatings?.enabled){const a=libraryBrowser?.rows.find(a=>a.id===el.dataset.id);if(a)batchRatings.toggle(a);return;}if(studioSelectionBusy())return;const id=el.dataset.id;changeSelection(selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]);});renderSelectedStrip();updateSelectionControls();updateComposeControls();
+ renderRecentBatches(); $('#dropzone').classList.toggle('hidden',state.assets.length>0); $('#library-grid').innerHTML=(libraryBrowser?libraryBrowser.rows:state.assets).map(a=>photo(a,true)).join(''); $('#library-empty').classList.toggle('hidden',libraryBrowser?libraryBrowser.rows.length>0||libraryBrowser.loading||!libraryBrowser.display:state.assets.length>0); $('#selection-label').textContent=selected.length?`已选择 ${selected.length} 张 · 第 1 张为主图`:'尚未选择照片'; document.querySelectorAll('.photo').forEach(el=>el.onclick=event=>{if(!el.dataset.select){showView('library');return;}if(batchRatings?.enabled){const a=libraryBrowser?.rows.find(a=>a.id===el.dataset.id);if(a)batchRatings.toggle(a);return;}if(studioSelectionBusy())return;changeSelection(selectionAfterClick(el.dataset.id,!!event?.shiftKey));});renderSelectedStrip();updateSelectionControls();updateComposeControls();
  for(const box of document.querySelectorAll('[data-batch-id]'))box.onchange=()=>{const a=libraryBrowser?.rows.find(a=>a.id===box.dataset.batchId);if(a)batchRatings?.toggle(a);};
  if(typeof batchRatings!=='undefined')batchRatings?.paint();
  for(const button of document.querySelectorAll('[data-review-id]'))button.onclick=()=>{if(typeof reviewViewer==='undefined'||!reviewViewer)return;reviewFromLibrary=!!button.closest('#library-grid');reviewViewer.open(button.dataset.reviewId,reviewFromLibrary?libraryBrowser?.rows||state.assets:(libraryBrowser?recentAssets:state.assets).slice(0,4),button);};
@@ -564,6 +572,9 @@ function switchRegionPurpose(purpose){
 // This exact payload is used for submission and draft identity, including future mode options.
 function composeParams(preview){
  const mode=$('input[name="mode"]:checked').value;
+ // Time composite has its own short payload; the server rejects the long-exposure options for it.
+ const sequencePlan=mode==='sequence'?globalThis.PhotoDockSequence?.plan:null;
+ if(sequencePlan)return {mode,ids:sequencePlan.frames(selected),align:$('#align-check').checked,preview,format:$('#export-format').value,sequence:sequencePlan.payload(selected)};
  const replacements=mode==='portrait'?globalThis.PhotoDockGroupRescue?.plan?.replacements(selected)||null:null;
  const brush=mode==='long'&&$('#fusion-mode').value==='clean'?brushEditor?.payload():null;
  return {mode,preserve_motion:mode==='long'&&$('#fusion-mode').value==='clean'&&($('#people-check').checked||!!brush)&&$('#preserve-motion-check').checked,small_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked&&$('#small-people-check').checked,remove_people:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#people-check').checked,clean_roi:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#clean-region-check').checked?roi?.slice()||null:null,shadow_cleanup:mode==='long'&&$('#fusion-mode').value==='clean'&&$('#shadow-check').checked,detail_roi:detailRegionActive()?roi?.slice()||null:null,fusion:mode==='long'?$('#fusion-mode').value:'smooth',ids:[...selected],roi:mode==='portrait'&&!replacements?roi?.slice()||null:null,protect_roi:mode==='long'&&$('#protect-check').checked?roi?.slice()||null:null,align:$('#align-check').checked,match_exposure:mode==='long'&&$('#fusion-mode').value==='smooth'&&!!$('#match-exposure-check')?.checked,preview,format:$('#export-format').value,feather:Number($('#feather-input').value)/100,...(brush?{remove_brush:brush}:{}),...(replacements?{replacements}:{})};
@@ -595,15 +606,22 @@ function composeProblem(){
  const mode=$('input[name="mode"]:checked').value;
  const rescueProblem=mode==='portrait'?globalThis.PhotoDockGroupRescue?.plan?.problem(selected)??null:null;
  if(rescueProblem)return rescueProblem;
+ const sequence=mode==='sequence';
+ if(sequence){
+  const sequenceProblem=globalThis.PhotoDockSequence?.plan?.problem(selected);
+  if(sequenceProblem===undefined)return '时间合成组件尚未加载，请重新启动新版后刷新。';
+  if(sequenceProblem)return sequenceProblem;
+  if(brushEditor?.enabled)return '画笔移除用于计算长曝光的清除模式，请先退出画笔模式。';
+ }
  if(mode==='portrait'&&rescueProblem===null&&selected.length!==2)return '合照救片需要恰好 2 张：先选主图，再选来源图。多张连拍请先检测闭眼，或把框选加入替换列表。';
  if(mode==='long'&&$('#fusion-mode').value==='clean'&&selected.length<5)return '清除偶发物体至少需要 5 张，建议选择 8–15 张。';
- if(selected.length<2)return '请先选择至少 2 张照片，第一张作为主图。';
- if(selected.length>30)return '一次最多处理 30 张，请减少选片。';
+ if(!sequence&&selected.length<2)return '请先选择至少 2 张照片，第一张作为主图。';
+ if(!sequence&&selected.length>30)return '一次最多处理 30 张，请减少选片。';
  if(mode==='long'&&$('#fusion-mode').value==='clean'&&state.people_model===false&&$('#people-check').checked)return '此草稿启用了自动人像识别。请取消该选项，使用框选或画笔继续。';
  const assets=selected.map(id=>state.assets.find(a=>a.id===id));
  if(assets.some(a=>!a))return '部分选片不在当前列表，请回照片库重新选择。';
  if(assets.some(a=>! /\.(jpe?g|png|tiff?|heic|heif|hif|arw)$/i.test(a.name)))return '合成支持 JPEG、PNG、TIFF、HEIF 和 Sony ARW；请取消选中的视频或其他 RAW。';
- if($('#export-format').value==='tiff16'&&(mode!=='long'||$('#fusion-mode').value!=='smooth'))return '原尺寸 16 位 TIFF 目前只用于计算长曝光的连续拖影；请改用 JPEG/PNG，或切换到连续拖影。';
+ if(!sequence&&$('#export-format').value==='tiff16'&&(mode!=='long'||$('#fusion-mode').value!=='smooth'))return '原尺寸 16 位 TIFF 目前只用于计算长曝光的连续拖影；请改用 JPEG/PNG，或切换到连续拖影。';
  if(assets.some(a=>/\.arw$/i.test(a.name))&&!assets.every(a=>/\.arw$/i.test(a.name)))return 'ARW 请单独成组合成，不要和 JPEG、PNG、TIFF、HEIF 混选，否则色调不一致。';
  if(brushEditor?.enabled){
   if(mode!=='long'||$('#fusion-mode').value!=='clean')return '画笔移除需要计算长曝光的清除模式，或先关闭画笔选择。';
@@ -625,6 +643,7 @@ function composeProblem(){
 }
 function updateComposeControls(){
  if(typeof updateSelectionControls==='function')updateSelectionControls();
+ globalThis.PhotoDockSequence?.view?.sync();
  if(typeof updateFaceRescueControls==='function')updateFaceRescueControls();
  if(brushEditor){
   // Freeze only until the POST is acknowledged. A running job owns its saved
@@ -721,6 +740,7 @@ async function compose(preview){
  try{
   const reply=await api('/api/compose',params);
   if(preview&&typeof reply?.id==='string')lastPreviewRequest={id:reply.id,key:draftKey};
+  if(preview&&typeof reply?.id==='string'&&params.mode==='sequence')globalThis.PhotoDockSequence?.plan?.remember(reply.id,params);
   toast(preview?'预览开始，完成后可对比主图':'成片开始，完成后可下载图像与参数');
  }finally{
   composeSubmitting=false;composeSyncPending=true;updateComposeControls();
@@ -776,8 +796,9 @@ const draftLaterDefaults={match_exposure:true};
 function captureStudioDraft(){
  const options={mode:$('input[name="mode"]:checked').value,fusion:$('#fusion-mode').value,format:$('#export-format').value,feather:Number($('#feather-input').value)};
  for(const [key,id] of Object.entries(draftCheckboxes))options[key]=!!$('#'+id)?.checked;
+ const sequencePlan=options.mode==='sequence'?globalThis.PhotoDockSequence?.plan:null;
  return {version:1,ids:[...selected],options,roi:roi?.slice()||null,brush:brushEditor?.snapshot()||{enabled:false,frames:[],tracking:null,reviewed:[]},
-  rescue:globalThis.PhotoDockGroupRescue?.plan?.snapshot(selected)||null};
+  rescue:globalThis.PhotoDockGroupRescue?.plan?.snapshot(selected)||null,...(sequencePlan?{sequence:sequencePlan.snapshot()}:{})};
 }
 // Person choices are tied to face boxes; detect again (read-only, deterministic)
 // to show them, or keep each saved choice as a manual region if that fails.
@@ -811,6 +832,7 @@ async function restoreStudioDraft(result){
  const rescuePlan=globalThis.PhotoDockGroupRescue?.plan;
  if(rescuePlan?.restoreSnapshot(draft.ids,draft.rescue||null))restoreFaceChoices(draft.ids);
  brushEditor?.restoreSnapshot(draft.brush,draft.ids,state.assets,result.tracking_record,result.tracking_seed);brushWasEnabled=!!draft.brush.enabled;
+ globalThis.PhotoDockSequence?.plan?.restore(draft.sequence||null);
  lastPreviewRequest=null;
  const portrait=draft.options.mode==='portrait';$('#fusion-field').classList.toggle('hidden',portrait);$('#fusion-hint').classList.toggle('hidden',portrait);$('#fusion-mode').onchange();
  showView('studio');renderAssets();drawCanvas();
@@ -819,6 +841,11 @@ if(typeof PhotoDockDrafts!=='undefined'){
  draftManager=new PhotoDockDrafts.DraftAutosave(document,api,{named:true,capture:captureStudioDraft,restore:restoreStudioDraft,canSave:()=>!composeSubmitting&&!dragStart&&!brushEditor?.active&&!brushEditor?.trackingBusy});
  draftManager.start();
 }
+if(globalThis.PhotoDockSequence?.SequenceView&&document.querySelector?.('#sequence-field'))PhotoDockSequence.view=new PhotoDockSequence.SequenceView(document,PhotoDockSequence.plan,{
+ selected:()=>selected,assets:()=>state?.assets||[],jobs:()=>state?.jobs||[],mode:()=>$('input[name="mode"]:checked').value,busy:()=>composeSubmitting,
+ select:ids=>changeSelection(ids),changed:()=>updateComposeControls(),toast:(text,error)=>toast(text,error),
+ recipe:async id=>{const response=await fetch('/export/'+encodeURIComponent(id)+'?file=recipe',{cache:'no-store'});if(!response.ok)throw Error('配方暂时读不到');return response.json();}
+});
 updateComposeControls();refresh();setInterval(refresh,2000);
 
 const relinkControls=typeof PhotoDockRelink!=='undefined'?new PhotoDockRelink(document,api,{
