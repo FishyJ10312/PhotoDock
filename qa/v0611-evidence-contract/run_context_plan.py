@@ -1,7 +1,7 @@
 """Pass new observations through unchanged ownership/background safety gates."""
 from pathlib import Path
 import json,sys,time,hashlib,resource,collections
-Q=Path(__file__).resolve().parent;W=Q.parents[1];sys.path.insert(0,str(W))
+Q=Path(__file__).resolve().parent;W=Q.parents[1];sys.path.insert(0,str(W));sys.path.insert(0,str(W/'research'))
 import cv2,numpy as np
 from PIL import Image
 from brush_mask import rasterize_frame

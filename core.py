@@ -24,6 +24,9 @@ from pixels import srgb_image
 from fragments import FragmentCleaner
 from media_metadata import read_metadata
 from raw_preview import arw_preview
+import db_backup
+import native_preview
+from version import APP_VERSION
 
 SUPPORTED = {'.jpg', '.jpeg', '.png', '.tif', '.tiff', '.heic', '.heif', '.arw', '.cr2', '.cr3', '.nef', '.nrw', '.raf', '.rw2', '.orf', '.dng', '.mp4', '.mov', '.crm', '.nev', '.hif'}
 VIDEOS = {'.mp4', '.mov', '.crm', '.nev'}
@@ -126,6 +129,8 @@ class Library:
         self.cleanup_cursor = 0
         self.backup_lock = threading.Lock()
         self.storage_error = ''
+        self.database_backup_error = ''
+        self.maintenance_tried = set()
         self.backup_timeout = 15
         self.config = json.loads(self.config_path.read_text()) if self.config_path.exists() else {
             'library': str(self.root / 'originals'), 'nas': '', 'ftp_port': 2121,
@@ -134,7 +139,19 @@ class Library:
         }
         self.config.setdefault('nas_identity', None)
         atomic_json(self.config_path, self.config)
-        self.db = sqlite3.connect(self.root / 'library.sqlite3', check_same_thread=False)
+        db_path = self.root / 'library.sqlite3'
+        startup_warnings = []
+        prior_schema = None
+        if db_path.is_file() and db_path.stat().st_size:
+            # Before this build changes any table, keep a copy of the library
+            # exactly as the previous build left it (ratings, drafts, ledgers).
+            try:
+                prior_schema, prior_app = db_backup.marks(db_path)
+                if (prior_schema, prior_app) != (db_backup.SCHEMA_VERSION, APP_VERSION):
+                    db_backup.snapshot(self.root, 'upgrade')
+            except Exception as error:
+                startup_warnings.append('升级前资料库备份未完成，资料库未改动的部分照常可用：' + str(error))
+        self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript('''
           PRAGMA journal_mode=WAL;
@@ -151,6 +168,13 @@ class Library:
         ''')
         if 'archive_group' not in {r[1] for r in self.db.execute('PRAGMA table_info(assets)')}:
             self.db.execute("ALTER TABLE assets ADD COLUMN archive_group TEXT NOT NULL DEFAULT ''")
+        backfill_upto = None
+        if 'camera' not in {r[1] for r in self.db.execute('PRAGMA table_info(assets)')}:
+            # Schema 2: shooting parameters read once at ingest (or by the
+            # bounded background pass), so opening details never reads originals.
+            # Only rows that existed before this column are backfilled later.
+            backfill_upto = self.db.execute('SELECT coalesce(max(rowid),0) FROM assets').fetchone()[0]
+            self.db.execute("ALTER TABLE assets ADD COLUMN camera TEXT NOT NULL DEFAULT ''")
         if 'metadata' not in {r[1] for r in self.db.execute('PRAGMA table_info(receipts)')}:
             self.db.execute("ALTER TABLE receipts ADD COLUMN metadata TEXT NOT NULL DEFAULT '{}'")
         self.db.execute("UPDATE receipts SET status='queued' WHERE status='processing'")
@@ -160,9 +184,20 @@ class Library:
         initialize(self.db)
         from xmp_backup import initialize as initialize_xmp_backups
         initialize_xmp_backups(self.db)
+        from asset_flags import initialize as initialize_flags
+        initialize_flags(self.db)
         from batch_report import initialize as initialize_batch_report
         initialize_batch_report(self.db)
+        self.db.execute('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        if prior_schema is not None and prior_schema > db_backup.SCHEMA_VERSION:
+            startup_warnings.append('资料库由更新的 PhotoDock 版本写入；当前版本只使用已知字段，不删除新增内容')
+        self.db.execute('PRAGMA user_version=%d' % max(prior_schema or 0, db_backup.SCHEMA_VERSION))
+        if backfill_upto is not None:
+            self.db.execute("INSERT OR IGNORE INTO app_meta VALUES('maintenance_upto',?)", (str(backfill_upto),))
+        self.db.execute("INSERT INTO app_meta VALUES('last_app_version',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (APP_VERSION,))
         self.db.commit()
+        for warning in startup_warnings:
+            self.event(warning, 'warning')
         self._recover_receipts(recover_completed=True)
         self.pending = queue.Queue()
         self.stop = threading.Event()
@@ -294,6 +329,17 @@ class Library:
     def settings(self, changes):
         with self.operation('settings'):
             self._settings(changes)
+
+    def regenerate_password(self):
+        """Replace the FTP password; the camera must be given the new one."""
+        with self.operation('settings'), self.lock:
+            cfg = dict(self.config)
+            cfg['password'] = secrets.token_urlsafe(18)
+            atomic_json(self.config_path, cfg)
+            self.config = cfg
+            self.config_revision += 1
+        self.event('FTP 密码已更换；相机需填写新密码后才能继续上传')
+        return cfg['password']
 
     def _settings(self, changes):
         with self.lock:
@@ -532,8 +578,72 @@ class Library:
                     self.backup_pending()
                 except Exception as e:
                     self.event('副本任务暂不可用：' + str(e), 'error')
+                self._daily_database_backup()
+                try:
+                    self._maintenance()
+                except Exception as e:
+                    self.event('补充缩略图与拍摄参数暂未完成，将稍后重试：' + str(e), 'warning')
             self.backup_wake.wait(20)
             self.backup_wake.clear()
+
+    @staticmethod
+    def _camera_record(path, kind):
+        if kind == 'video':
+            return '{}'
+        try:
+            return json.dumps(read_metadata(path).get('camera') or {}, ensure_ascii=False, sort_keys=True)
+        except Exception:
+            return '{}'
+
+    def _maintenance(self, limit=20):
+        """Fill details older builds never recorded, a few local originals at a time.
+
+        Originals are only read.  Each asset is tried once per run; offline
+        files are skipped quietly and retried after the next start.
+        """
+        # Newer rows were handled at ingest; rows written by other code paths are left as they are.
+        upto = self.rows("SELECT value FROM app_meta WHERE key='maintenance_upto'")
+        if not upto or not upto[0]['value'].isdigit():
+            return
+        rows = self.rows("SELECT id,path,kind,preview,camera FROM assets WHERE rowid<=? AND (camera='' OR "
+                         "(preview=0 AND (kind='video' OR lower(path) LIKE '%.heic' OR lower(path) LIKE '%.heif' OR lower(path) LIKE '%.hif'))) "
+                         'ORDER BY rowid DESC LIMIT 200', (int(upto[0]['value']),))
+        done = 0
+        for row in rows:
+            if done >= limit or self.stop.is_set():
+                break
+            if row['id'] in self.maintenance_tried:
+                continue
+            self.maintenance_tried.add(row['id'])
+            path = Path(row['path'] or '')
+            if not path.is_file():
+                continue
+            done += 1
+            if row['camera'] == '':
+                self.execute("UPDATE assets SET camera=? WHERE id=? AND camera=''", (self._camera_record(path, row['kind']), row['id']))
+            if not row['preview'] and native_preview.supported(path):
+                if native_preview.make_preview(path, self.root / 'previews' / (row['id'] + '.jpg'), self.root / 'spool'):
+                    self.execute('UPDATE assets SET preview=1 WHERE id=?', (row['id'],))
+
+    def _daily_database_backup(self):
+        try:
+            if db_backup.due(self.root):
+                db_backup.snapshot(self.root, 'daily')
+                self.database_backup_error = ''
+        except Exception as error:
+            message = '资料库每日备份未完成，将稍后重试：' + str(error)
+            if message != self.database_backup_error:
+                self.database_backup_error = message
+                self.event(message, 'warning')
+
+    def database_backup(self):
+        with self.operation('database backup'):
+            result = db_backup.snapshot(self.root, 'manual')
+        self.event('已备份资料库数据库：' + result['name'])
+        return result
+
+    def database_backup_status(self):
+        return dict(db_backup.status(self.root), error=self.database_backup_error)
 
     def _finish_receipt(self, rid):
         (self.root / 'spool' / (rid + '.receipt.json')).unlink(missing_ok=True)
@@ -606,6 +716,9 @@ class Library:
                     preview = 1
             except Exception:
                 pass  # An unavailable preview must not discard a received RAW.
+        elif native_preview.supported(src):
+            preview = int(native_preview.make_preview(src, self.root / 'previews' / (aid + '.jpg'), self.root / 'spool'))
+        camera = self._camera_record(src, kind)
         with self.lock:
             cfg = dict(self.config)
         metadata = self._import_metadata(json.loads(r.get('metadata') or '{}'))
@@ -652,10 +765,10 @@ class Library:
                 current = current.parent
         finally:
             tmp.unlink(missing_ok=True)
-        self.execute('''INSERT INTO assets(id,sha,name,path,bytes,created,captured,source,kind,preview,backup,archive_group) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+        self.execute('''INSERT INTO assets(id,sha,name,path,bytes,created,captured,source,kind,preview,backup,archive_group,camera) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
                      ON CONFLICT(sha) DO UPDATE SET path=excluded.path,bytes=excluded.bytes,preview=excluded.preview,
-                     backup=excluded.backup,backup_path='',error='' ''',
-                     (aid, sha, r['name'], str(dest), dest.stat().st_size, r['created'], captured, r['source'], kind, preview, 'pending' if cfg['nas'] else 'disabled', group))
+                     backup=excluded.backup,backup_path='',error='',camera=excluded.camera ''',
+                     (aid, sha, r['name'], str(dest), dest.stat().st_size, r['created'], captured, r['source'], kind, preview, 'pending' if cfg['nas'] else 'disabled', group, camera))
         self.execute("UPDATE receipts SET status='done' WHERE id=?", (rid,))
         self._link_receipt(rid, sha, dest.stat().st_size, aid)
         src.unlink(missing_ok=True)

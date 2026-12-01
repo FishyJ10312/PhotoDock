@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT/'qa'))
+sys.path.insert(0, str(ROOT/'tests'/'baselines'))
 from core import Library, digest
 from imaging import Composer, encode, linear, protect_reference
 from protection_baseline_v0417 import protect_reference as previous, region_mask

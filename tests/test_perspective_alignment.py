@@ -14,7 +14,7 @@ from PIL import Image
 from core import Library, digest
 from imaging import Composer
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'qa'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'baselines'))
 from reproduce_long_v04 import scene
 
 

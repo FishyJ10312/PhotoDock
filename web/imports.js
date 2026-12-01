@@ -315,8 +315,14 @@
    if(!this.selection)return;
    const {stats,count,total}=this.selection;
    this.$('#imports-selection-count').textContent='符合条件 '+total+' 个 · 已选 '+count+' 个 · 排除 '+(total-count)+' 个';
-   this.$('#imports-summary').innerHTML='<div><b>'+Math.max(0,stats.photos)+'</b><span>已选照片 · RAW</span></div><div><b>'+Math.max(0,stats.videos)+'</b><span>已选视频</span></div><div><b>'+bytes(stats.bytes)+'</b><span>已选文件大小</span></div>';
+   this.$('#imports-summary').innerHTML='<div><b>'+Math.max(0,stats.photos)+'</b><span>已选照片 · RAW</span></div><div><b>'+Math.max(0,stats.videos)+'</b><span>已选视频</span></div><div><b>'+bytes(stats.bytes)+'</b><span>已选文件大小'+this.spaceText(stats.bytes)+'</span></div>';
    this.renderSelectionNote();this.updateControls();
+  }
+  spaceText(selected){
+   const free=Number(this.scanResult?.summary?.destination_free);
+   if(!Number.isFinite(free)||free<0)return '';
+   const short=free<selected+512*1024*1024;
+   return '<small class="imports-space'+(short?' imports-space-short':'')+'">'+(short?'空间不足 · ':'')+'原片位置剩余 '+bytes(free)+'</small>';
   }
   renderSelectionNote(){
    this.$('#imports-watch-note').textContent=this.selection?.fixed?'已手选：断开重连后仅补齐选中的这批，不追加新拍文件。修改日期或类型需重新扫描；不能唤醒已关闭无线的相机。':'全选符合条件：断开重连后补齐本次日期与筛选范围内的新作品。本次拍摄日期保持不变；不能唤醒已关闭无线的相机。';
