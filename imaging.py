@@ -148,6 +148,26 @@ def protect_reference(blended, ref, roi, feather):
     return blended
 
 
+class AlignmentFramesFailed(ValueError):
+    """One or more sources could not be aligned; lists every failed frame."""
+
+    def __init__(self, failures, total, params):
+        self.failures = failures
+        remaining = total - len(failures)
+        minimum = 5 if params.get('fusion') == 'clean' else 2
+        self.can_exclude = params.get('mode') == 'long' and remaining >= minimum
+        names = '、'.join('第 %d 张（%s）' % (f['index'] + 1, f['name'] or f['id']) for f in failures[:5])
+        more = ' 等 %d 张' % len(failures) if len(failures) > 5 else ''
+        tail = ('可在处理记录中逐张 100% 查看，确认后从选片中排除再重新计算；草稿和其他设置保留。'
+                if self.can_exclude else
+                '排除后剩余照片不足 %d 张，请补拍或更换来源后重试。' % minimum)
+        # Most sources failing usually means a fixed camera whose matches land on
+        # moving content (stars, water), not shaken frames worth excluding.
+        if params.get('mode') == 'long' and len(failures) * 2 >= total - 1:
+            tail += '如果是三脚架固定机位（如星空、流水占满画面），可关闭“对齐轻微相机抖动”后重试。'
+        super().__init__('%s%s无法与主图对齐：%s。%s' % (names, more, failures[0]['reason'].rstrip('。'), tail))
+
+
 def align_to(ref, img, *, exclude_roi=None, linear_output=False, diagnostics=None,
              reference_cache=None, perspective=None, camera_perspective=None):
     from stacking import AlignmentUncertain, estimate_alignment
@@ -463,6 +483,7 @@ class Composer:
                     perspective_options['camera_perspective'] = CameraPerspective(reference_cache,
                         verify_every_frame=bool(masker or brush))
             candidate = None
+            alignment_failures = []
             for index, aid in enumerate(ids[1:], 1):
                 im = load(index)
                 if im.shape != ref.shape:
@@ -473,11 +494,27 @@ class Composer:
                 if params.get('align', True):
                     report = {}
                     self.control.checkpoint(jid,'aligning')
-                    im, valid, mat = align_to(ref, im,
-                        exclude_roi=params['protect_roi'] or params['roi'],
-                        linear_output=params['mode']=='long',diagnostics=report,reference_cache=reference_cache,
-                        **perspective_options)
+                    try:
+                        im, valid, mat = align_to(ref, im,
+                            exclude_roi=params['protect_roi'] or params['roi'],
+                            linear_output=params['mode']=='long',diagnostics=report,reference_cache=reference_cache,
+                            **perspective_options)
+                    except ValueError as error:
+                        # Keep checking the remaining frames so the user sees
+                        # every unalignable source at once; nothing is fused.
+                        alignment_failures.append({'index':index,'id':aid,
+                            'name':params['inputs'][index].get('name',''),'reason':str(error)})
+                        del im, source_rgb
+                        self.control.checkpoint(jid)
+                        self.lib.execute('UPDATE jobs SET progress=? WHERE id=?', (.65 * index / len(ids), jid))
+                        continue
                     self.control.checkpoint(jid)
+                    if alignment_failures:
+                        # A result is no longer possible; only diagnose the rest.
+                        del im, valid, source_rgb
+                        reports.append(report)
+                        self.lib.execute('UPDATE jobs SET progress=? WHERE id=?', (.65 * index / len(ids), jid))
+                        continue
                 else:
                     valid, mat = np.ones((h, w), bool), None
                     if params['mode'] == 'long':
@@ -556,6 +593,8 @@ class Composer:
                     del im
                 self.control.checkpoint(jid)
                 self.lib.execute('UPDATE jobs SET progress=? WHERE id=?', (.65 * index / len(ids), jid))
+            if alignment_failures:
+                raise AlignmentFramesFailed(alignment_failures, len(ids), params)
             if brush and not any(frame['source_selected_pixels'] for frame in manual_frames):
                 raise ValueError('画笔选区已全部擦除，请重新涂选并确认')
             if params['mode'] == 'long':
@@ -667,6 +706,11 @@ class Composer:
             self.lib.event(('预览完成：' if params['preview'] else '合成完成：') + ('计算长曝光' if params['mode'] == 'long' else '合照区域救片'))
         except CompositionCancelled:
             cancelled = True
+        except AlignmentFramesFailed as e:
+            recorded = dict(params, alignment_failures=e.failures, alignment_can_exclude=e.can_exclude)
+            self.lib.execute("UPDATE jobs SET status='error',error=?,params=? WHERE id=?",
+                             (str(e), json.dumps(recorded), jid))
+            self.lib.event('合成未完成：' + str(e), 'warning')
         except Exception as e:
             self.lib.execute("UPDATE jobs SET status='error',error=? WHERE id=?", (str(e), jid))
             self.lib.event('合成未完成：' + str(e), 'warning')
