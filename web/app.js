@@ -338,7 +338,7 @@ function applyBatchRatings(rows){
  else if(pending)libraryBrowser.load(...pending);
 }
 if(typeof PhotoDockBatch!=='undefined')batchRatings=new PhotoDockBatch.BatchRatings(document,api,{rows:()=>libraryBrowser?.rows||[],render:renderAssets,onSaved:applyBatchRatings});
-function showView(name){document.dispatchEvent(new CustomEvent("photodock:viewchange",{detail:{name}}));view=name; for(const el of document.querySelectorAll('.view'))el.classList.toggle('hidden',el.id!==name+'-view'); for(const el of document.querySelectorAll('.nav')){el.classList.toggle('active',el.dataset.view===name);if(el.dataset.view===name)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');} $('#breadcrumb').innerHTML='工作空间 <em>/</em> '+({inbox:'无线收件箱',library:'照片库',studio:'计算暗房',settings:'存储与连接',imports:'自动导入'}[name]); importControls?.setVisible(name==='imports'); libraryBrowser?.setVisible(name==='library'); if(name==='settings')fillSettings(); if(name==='studio')renderCanvas(); window.scrollTo({top:0});}
+function showView(name){document.dispatchEvent(new CustomEvent("photodock:viewchange",{detail:{name}}));view=name; for(const el of document.querySelectorAll('.view'))el.classList.toggle('hidden',el.id!==name+'-view'); for(const el of document.querySelectorAll('.nav')){el.classList.toggle('active',el.dataset.view===name);if(el.dataset.view===name)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');} $('#breadcrumb').innerHTML='工作空间 <em>/</em> '+({inbox:'无线收件箱',library:'照片库',studio:'计算暗房',settings:'存储与连接',imports:'拷卡导入'}[name]); importControls?.setVisible(name==='imports'); libraryBrowser?.setVisible(name==='library'); if(name==='settings')fillSettings(); if(name==='studio')renderCanvas(); window.scrollTo({top:0});}
 document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>showView(el.dataset.view));
 document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>showView(el.dataset.go));
 $('#help-btn').onclick=$('#connection-btn').onclick=()=>showView('settings');
@@ -446,7 +446,7 @@ async function refresh(){try{const r=await fetch('/api/state');if(!r.ok)throw Er
 $('#receiver-toggle').onclick=guarded(async()=>{const btn=$('#receiver-toggle');btn.disabled=true;try{await api('/api/receiver',{start:!state.running});await refresh();}finally{btn.disabled=false;}});
 $('#retry-btn').onclick=guarded(async()=>{await api('/api/retry');toast('已安排重试，离线目录恢复后会继续处理');await refresh();});
 async function importFiles(files){let n=0; for(const file of files){toast(`正在上传 ${n+1}/${files.length}：${file.name}`);const r=await fetch('/api/import?name='+encodeURIComponent(file.name),{method:'POST',headers:{'X-PhotoDock-Token':token},body:file});const j=await r.json();if(!r.ok)throw Error(j.error);n++;}toast(`${n} 个文件已上传，正在校验与归档`);await refresh();}
-document.querySelectorAll('.import-trigger').forEach(b=>b.onclick=()=>$('#file-input').click());$('#file-input').onchange=guarded(async e=>{await importFiles(Array.from(e.target.files));e.target.value='';});
+document.querySelectorAll('.import-trigger').forEach(b=>b.onclick=()=>$('#file-input').click());document.querySelectorAll('[data-go-import]').forEach(b=>b.onclick=()=>showView('imports'));$('#file-input').onchange=guarded(async e=>{await importFiles(Array.from(e.target.files));e.target.value='';});
 $('#dropzone').onclick=()=>$('#file-input').click();$('#dropzone').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file-input').click();}};
 for(const event of ['dragenter','dragover'])document.body.addEventListener(event,e=>{e.preventDefault();$('#dropzone').classList.add('over');});
 document.body.addEventListener('dragleave',()=>$('#dropzone').classList.remove('over'));
@@ -493,6 +493,7 @@ if(!storageSettings){
  for(const control of $('#settings-form').querySelectorAll('input,button,select'))control.disabled=true;
  $('#settings-form').onsubmit=e=>{e.preventDefault();toast('请正常关闭旧启动窗口后重启新版，再修改存储设置',true);};
 }
+$('#regenerate-password').onclick=guarded(async()=>{const b=$('#regenerate-password');if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='确认更换';toast('更换后相机需填写新密码；再点一次「确认更换」。');setTimeout(()=>{if(b.dataset.confirm==='1'){b.dataset.confirm='';b.textContent='更换';}},6000);return;}b.dataset.confirm='';b.textContent='更换';credentials=await api('/api/credentials/regenerate');$('#server-password').textContent=credentials.password;$('#show-password').textContent='隐藏';toast('FTP 密码已更换，请在相机上填写新密码。');});
 $('#show-password').onclick=guarded(async()=>{if(credentials){credentials=null;$('#server-password').textContent='••••••••••••';$('#show-password').textContent='显示';}else{credentials=await api('/api/credentials');$('#server-password').textContent=credentials.password;$('#show-password').textContent='隐藏';}});
 $('#copy-address').onclick=guarded(async()=>{await navigator.clipboard.writeText($('#server-address').textContent);toast('服务器地址已复制');});
 function renderCanvas(){

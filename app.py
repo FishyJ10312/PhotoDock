@@ -89,6 +89,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('X-Frame-Options', 'DENY')
+            self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
             self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'")
             for key,value in (headers or {}).items(): self.send_header(key,str(value))
             self.end_headers()
@@ -332,6 +333,10 @@ def make_server(lib, receiver, port, *, desktop_control=False):
                         receiver.stop()
                         lib.event('无线接收已暂停')
                     self.send({'running': receiver.running})
+                elif url.path == '/api/credentials/regenerate':
+                    if receiver.running:
+                        raise ValueError('更换密码前请先暂停接收')
+                    self.send({'username': lib.config['username'], 'password': lib.regenerate_password()})
                 elif url.path == '/api/credentials':
                     self.send({'username': lib.config['username'], 'password': lib.config['password']})
                 elif url.path == '/api/settings':

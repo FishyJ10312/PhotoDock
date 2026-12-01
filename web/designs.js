@@ -23,7 +23,8 @@
  content.append(inspector);let current=null,ratingBusy=false,previewKey='',detailEpoch=0;
  const detailCache=new Map();
  const toggle=document.createElement('button');toggle.type='button';toggle.className='text-btn';toggle.id='design-inspector-toggle';toggle.innerHTML=svg('panel-right-open')+'详情';toggle.setAttribute('aria-expanded','true');$('.library-list-head>div:last-child').append(toggle);
- const xmpHistory=document.createElement('button');xmpHistory.type='button';xmpHistory.id='xmp-history-open';xmpHistory.className='text-btn';xmpHistory.textContent='高级 XMP 检查';xmpHistory.onclick=()=>xmpSync?.history();
+ // One XMP entry: the status strip's button refreshes auto-save state and opens the sync record dialog.
+ {const xmpEntry=$('#xmp-auto-refresh');if(xmpEntry){xmpEntry.textContent='XMP 状态';xmpEntry.setAttribute('aria-haspopup','dialog');xmpEntry.addEventListener('click',()=>{if(typeof xmpSync!=='undefined')xmpSync?.history();});}}
  // Grid / filmstrip layout with an adjustable thumbnail size; a per-viewer convenience only.
  const libraryView=$('#library-view'),layout=document.createElement('div');layout.className='library-layout-controls';
  layout.innerHTML='<div role="group" aria-label="照片库排列"><button type="button" class="text-btn" data-library-layout="strip" aria-pressed="true">胶片条</button><button type="button" class="text-btn" data-library-layout="grid" aria-pressed="false">网格</button></div><label class="library-thumb-size" hidden>缩略图<input id="library-thumb-size" type="range" min="120" max="320" step="20" value="180"></label>';
@@ -39,7 +40,7 @@
  applyLayout(recall('library-layout')==='grid'?'grid':'strip',recall('library-thumb'));
  // Maintenance actions sit behind one "更多" menu instead of the main toolbar.
  const more=document.createElement('details');more.className='library-more';more.innerHTML='<summary class="text-btn">更多</summary><div class="library-more-menu" role="group" aria-label="更多照片库操作"></div>';
- more.querySelector('.library-more-menu').append(xmpHistory);const relinkButton=$('#library-relink');if(relinkButton){relinkButton.classList.remove('button','secondary');relinkButton.classList.add('text-btn');more.querySelector('.library-more-menu').append(relinkButton);}
+ const relinkButton=$('#library-relink');if(relinkButton){relinkButton.classList.remove('button','secondary');relinkButton.classList.add('text-btn');more.querySelector('.library-more-menu').append(relinkButton);}
  more.addEventListener('click',e=>{if(e.target.closest('.library-more-menu button'))more.open=false;});
  $('.library-list-head>div:last-child').append(layout,more);
  const collapse=()=>{const closed=content.classList.toggle('inspector-collapsed');toggle.setAttribute('aria-expanded',String(!closed));};toggle.onclick=collapse;$('#design-inspector-close').onclick=collapse;

@@ -9,9 +9,9 @@ Local-first desktop photography workflow (macOS Apple Silicon). Receive camera f
 - [Complete Claude handoff](CLAUDE_HANDOFF.md): product decisions, feature status, safety contracts, architecture, current evidence, release gates and next task.
 - [Release goals](packaging/RELEASE_GOALS.md) and [hardware acceptance](packaging/BETA_ACCEPTANCE.md).
 - [Build instructions](packaging/BUILD.md), [third-party status](packaging/THIRD_PARTY_STATUS.md).
-- [Source export boundary](EXPORT_NOTES.md).
-- [Frozen runtime source hashes](BASELINE_SHA256.json) and [recorded candidate measurements](QA_BASELINE_EVIDENCE.json).
-- [Clean-copy validation and local-only dependencies](CLEAN_CLONE_VALIDATION.md).
+- [Source export boundary](docs/handoff/EXPORT_NOTES.md).
+- [Frozen runtime source hashes](docs/handoff/BASELINE_SHA256.json) and [recorded candidate measurements](docs/handoff/QA_BASELINE_EVIDENCE.json).
+- [Clean-copy validation and local-only dependencies](docs/handoff/CLEAN_CLONE_VALIDATION.md).
 
 For local development on macOS, use Python 3.12 and Node:
 

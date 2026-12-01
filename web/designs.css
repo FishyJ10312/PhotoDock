@@ -428,3 +428,8 @@ html[data-design=b] #batch-xmp-sync{margin-block-start:12px}
 .library-more-menu button{text-align:left;white-space:nowrap}
 #library-view.library-grid-mode #library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--library-thumb,180px),1fr));overflow:visible;gap:12px}
 #library-view.library-grid-mode #library-grid .asset-card{width:auto;min-width:0}
+
+/* Browser upload: small-batch fallback inside 拷卡导入 */
+.imports-upload-note{margin:0 0 14px;font-size:12px;color:var(--muted,#8a8f98);line-height:1.6}
+.imports-upload-note .text-btn{display:inline;padding:0 2px;font-size:inherit}
+#regenerate-password{margin-left:6px}
