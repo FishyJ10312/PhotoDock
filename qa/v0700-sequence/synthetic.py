@@ -14,7 +14,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bundle
 
-KINDS = ('single', 'passerby', 'crossing', 'shadow', 'pan', 'inplace')
+KINDS = ('single', 'passerby', 'crossing', 'shadow', 'pan', 'inplace', 'busy')
 MAIN, OTHER, IGNORE = 1, 2, 255
 
 
@@ -40,12 +40,25 @@ def make(kind, seed=0, size=(240, 384), count=24, noise=2.):
         t = index / (count - 1)
         plate = wide[:, index * 8:index * 8 + width] if kind == 'pan' else scene
         image, label = plate.copy(), np.zeros(size, np.uint8)
-        if kind == 'inplace':    # stands, jumps straight up for 40% of the burst, lands on the same spot
-            cx, cy = width * .5, floor - height * .16 - (height * .3 if .4 <= t < .8 else 0)
+        if kind == 'inplace':    # stands, jumps straight up during 40% of the burst, lands on the same spot
+            cx, cy = width * .5, floor - height * .16 - height * .3 * max(0., np.sin(np.pi * (t - .4) / .4))
         else:
             cx, cy = width * (.1 + .8 * t), floor - height * .16 - height * .3 * np.sin(np.pi * t)
         centre = (round(cx), round(cy))
-        if kind == 'shadow':
+        if kind == 'busy':
+            # What a real venue adds: foliage that never holds still, a light that blinks, a vehicle far behind.
+            leaves = cv2.GaussianBlur(rng.normal(0, 1, (round(height * .3), round(width * .22), 3)).astype(np.float32), (0, 0), 2) * 48
+            image[:leaves.shape[0], :leaves.shape[1]] += leaves
+            label[:leaves.shape[0], :leaves.shape[1]] = IGNORE
+            lamp = (slice(round(height * .5), round(height * .5) + 8), slice(width - 14, width - 6))
+            if index // 3 % 2:
+                image[lamp] = (250, 240, 200)
+            label[lamp] = IGNORE
+            vx = round(width * (1.05 - .75 * t))
+            box = (vx, round(height * .62)), (vx + round(width * .2), round(height * .62) + round(height * .11))
+            cv2.rectangle(image, *box, (225, 225, 230), -1)
+            cv2.rectangle(label, *box, OTHER, -1)
+        if kind in ('shadow', 'busy'):
             shade = np.zeros(size, np.uint8)
             cv2.ellipse(shade, (centre[0], floor + 6), (round(height * .09), 4), 0, 0, 360, 1, -1)
             image[shade > 0] *= .55
@@ -71,7 +84,7 @@ def make(kind, seed=0, size=(240, 384), count=24, noise=2.):
     if kind == 'inplace':
         expect = {'status': 'any', 'warnings': ['plate_holes']}
     subjects = {str(MAIN): 'main'}
-    if kind in ('passerby', 'crossing'):
+    if kind in ('passerby', 'crossing', 'busy'):
         subjects[str(OTHER)] = 'other'
     return {'frames': frames, 'labels': labels, 'clean': scene.round().astype(np.uint8),
             'meta': {'main': MAIN, 'subjects': subjects, 'expect': expect}}

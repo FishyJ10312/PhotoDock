@@ -65,7 +65,8 @@ class AnalysisTests(Scenes):
             self.assertGreaterEqual((mask & truth).sum() / mask.sum(), .7)
         self.assertEqual(self.single_report['warnings'], [])
         self.assertEqual(self.single_report['frames_used'], 24)
-        self.assertLess(self.single_report['contested_fraction'], engine.PLATE_HOLE_LIMIT)
+        self.assertLess(self.single_report['contested_fraction'], .005)
+        self.assertEqual([len(found) for found in self.single.regions], [1] * 24)
 
     def test_plate_is_the_empty_scene(self):
         self.assertLess(codes_apart(self.single.plate, linear(self.scene['single']['clean']), EVERYWHERE), 4)
@@ -97,13 +98,55 @@ class AnalysisTests(Scenes):
         self.assertEqual(refusal.exception.code, 'camera_moving')
         self.assertIn('固定机位', str(refusal.exception))
 
-    def test_jump_on_the_spot_warns_about_the_plate_then_refuses(self):
-        analysis, report = analyse(self.frames['inplace'])
-        self.assertEqual(report['warnings'], ['plate_holes'])
-        self.assertGreater(report['contested_fraction'], engine.PLATE_HOLE_LIMIT)
-        with self.assertRaises(engine.SequenceRefused) as refusal:
-            engine.pick_frames(analysis.masks, 5)
-        self.assertEqual(refusal.exception.code, 'little_motion')
+    def test_foliage_that_never_holds_still_is_not_foreground(self):
+        leaves = (slice(0, 72), slice(0, 84))
+        analysis, _ = analyse(self.frames['busy'])
+        self.assertEqual(sum(int(mask[leaves].sum()) for mask in analysis.masks), 0)
+        factor, engine.FLICKER_FACTOR = engine.FLICKER_FACTOR, 0.
+        try:
+            naive, _ = analyse(self.frames['busy'])
+        finally:
+            engine.FLICKER_FACTOR = factor
+        self.assertGreater(sum(mask[leaves].any() for mask in naive.masks), 12)
+
+    def test_subject_that_stands_for_most_of_the_burst_is_still_seen_against_an_empty_scene(self):
+        frames = self.frames['inplace']
+        with tempfile.TemporaryDirectory() as scratch:
+            analysis = engine.SequenceAnalysis(scratch, len(frames), SIZE + (3,))
+            for index, frame in enumerate(frames):
+                analysis.add(index, frame, EVERYWHERE)
+            analysis.add_empty(linear(self.scene['inplace']['clean']), EVERYWHERE)
+            report = analysis.finish()
+        self.assertTrue(analysis.empty_used and report['empty_scene']['used'])
+        for mask, label in zip(analysis.masks, self.scene['inplace']['labels']):
+            truth = label == synthetic.MAIN
+            self.assertGreaterEqual((mask & truth).sum() / truth.sum(), .98)
+        # Without the empty scene the standing subject is the plate, so the standing frames show nothing.
+        alone, _ = analyse(frames)
+        self.assertFalse(alone.empty_used)
+        self.assertEqual(int(alone.masks[0].sum()), 0)
+
+    def test_empty_scene_with_another_exposure_is_matched_and_a_wrong_one_is_reported(self):
+        frames, clean = self.frames['single'], linear(self.scene['single']['clean'])
+        for scale, used in ((.8, True), (.02, False)):
+            with tempfile.TemporaryDirectory() as scratch:
+                analysis = engine.SequenceAnalysis(scratch, len(frames), SIZE + (3,))
+                for index, frame in enumerate(frames):
+                    analysis.add(index, frame, EVERYWHERE)
+                analysis.add_empty(clean * scale, EVERYWHERE)
+                report = analysis.finish()
+            self.assertEqual((analysis.empty_used, report['empty_scene']['used']), (used, used), scale)
+            self.assertEqual(analysis.warnings, [] if used else ['empty_unusable'])
+            self.assertLess(codes_apart(analysis.plate, clean, EVERYWHERE), 4)
+
+    def test_regions_measure_shadow_and_edge(self):
+        analysis, _ = analyse(self.frames['shadow'])
+        found = sorted(analysis.regions[12], key=lambda region: -region['area'])
+        self.assertEqual(len(found), 2)
+        self.assertLess(found[0]['shadow'], .1)
+        self.assertGreater(found[1]['shadow'], .6)
+        self.assertFalse(found[0]['edge'] or found[1]['edge'])
+        self.assertTrue(np.array_equal(analysis.labels[12] > 0, analysis.masks[12]))
 
     def test_scene_without_a_mover_is_refused(self):
         rng = np.random.default_rng(3)
@@ -149,6 +192,18 @@ class PickTests(Scenes):
             masks.append(mask)
         chosen = engine.pick_frames(masks, 4)
         self.assertTrue(all(not engine.touches_border(masks[i]) for i in chosen))
+
+    def test_path_that_comes_back_does_not_put_two_moments_on_one_spot(self):
+        masks = []
+        for x in (10, 40, 70, 100, 70, 40, 10):
+            mask = np.zeros((60, 140), bool)
+            mask[20:40, x:x + 20] = True
+            masks.append(mask)
+        chosen = engine.pick_frames(masks, 7)
+        for position, a in enumerate(chosen):
+            for b in chosen[position + 1:]:
+                self.assertLessEqual(engine.overlap(masks[a], masks[b]), engine.OVERLAP_MAX)
+        self.assertGreaterEqual(len(chosen), 2)
 
     def test_count_is_validated(self):
         for count in (1, 61, 2.5, None):
@@ -232,26 +287,75 @@ class RenderTests(Scenes):
 
 
 class HarnessTests(unittest.TestCase):
-    def test_engine_passes_the_harness_gates_it_is_meant_to(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            root = Path(scratch)
-            rows = {}
-            for position, kind in enumerate(synthetic.KINDS):
-                synthetic.write(root / 'src', kind, synthetic.make(kind, seed=position))
-                result = run_engine.compose(root / 'src' / kind, root / 'run' / kind)
-                again = run_engine.compose(root / 'src' / kind, root / 'again' / kind)
-                self.assertEqual(result['status'], again['status'])
-                rows[kind] = evaluate.score(root / 'src' / kind, root / 'run' / kind, root / 'again' / kind)
-        for kind in ('single', 'shadow'):
-            self.assertTrue(all(rows[kind]['pass'].values()), (kind, rows[kind]['pass']))
-            self.assertEqual(len(rows[kind]['pass']), 8)
-        # Refusing a pan and flagging a jump on the spot is the required behaviour.
-        self.assertEqual((rows['pan']['status'], rows['pan']['pass']['failure_visible']), ('refused', True))
-        self.assertEqual((rows['inplace']['warnings'], rows['inplace']['pass']['failure_visible']), (['plate_holes'], True))
-        # Until subjects are told apart, a second mover is part of the one subject: a known, measured gap.
-        for kind in ('passerby', 'crossing'):
-            self.assertFalse(rows[kind]['pass']['identification'], kind)
-            self.assertTrue(rows[kind]['pass']['residual'] and rows[kind]['pass']['deterministic'], kind)
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        root = Path(cls.temp.name)
+        cls.results, cls.rows = {}, {}
+        for position, kind in enumerate(synthetic.KINDS):
+            synthetic.write(root / 'src', kind, synthetic.make(kind, seed=position))
+            cls.results[kind] = run_engine.compose(root / 'src' / kind, root / 'run' / kind)
+            again = run_engine.compose(root / 'src' / kind, root / 'again' / kind)
+            assert cls.results[kind]['status'] == again['status']
+            cls.rows[kind] = evaluate.score(root / 'src' / kind, root / 'run' / kind, root / 'again' / kind)
+        cls.results['inplace+empty'] = run_engine.compose(root / 'src' / 'inplace', root / 'empty', empty=True)
+        cls.rows['inplace+empty'] = evaluate.score(root / 'src' / 'inplace', root / 'empty')
+        cls.root = root
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def test_engine_passes_every_automatic_gate_on_the_scenes_it_should(self):
+        for kind in ('single', 'shadow', 'passerby', 'busy'):
+            self.assertTrue(all(self.rows[kind]['pass'].values()), (kind, self.rows[kind]['pass']))
+            self.assertEqual(len(self.rows[kind]['pass']), 8)
+            self.assertEqual(self.results[kind]['warnings'], [])
+
+    def test_other_movers_are_listed_but_not_kept(self):
+        for kind in ('passerby', 'busy'):
+            subjects = self.results[kind]['subjects']
+            self.assertEqual([(s['id'], s['default'], s['kept']) for s in subjects], [(1, True, True), (2, False, False)])
+            self.assertEqual({i['subject'] for i in self.results[kind]['instances']}, {1})
+
+    def test_crossing_movers_are_two_subjects_and_the_meeting_is_not_pasted(self):
+        result, row = self.results['crossing'], self.rows['crossing']
+        listed = result['report']['subjects']
+        self.assertEqual(len(listed), 2)
+        self.assertGreaterEqual(len(listed[0]['merged_frames']), 4)
+        self.assertFalse({i['frame'] for i in result['instances']} & set(listed[0]['merged_frames']))
+        self.assertTrue(all(row['pass'][gate] for gate in ('residual', 'seam', 'spacing', 'tracking', 'recall', 'deterministic')))
+        # While the two touch they are one region; that labelled frame is a known, measured gap.
+        self.assertFalse(row['pass']['identification'])
+        self.assertEqual(row['identification']['unmerged_frames'], row['identification']['labelled_frames'] - 1)
+
+    def test_refusals_say_why_and_keep_the_evidence(self):
+        pan, inplace = self.results['pan'], self.results['inplace']
+        self.assertEqual((pan['status'], pan['code'], self.rows['pan']['pass']['failure_visible']), ('refused', 'camera_moving', True))
+        # A jump on the spot without an empty scene: the plate holds the standing subject, and that is said.
+        self.assertEqual((inplace['status'], inplace['warnings']), ('refused', ['plate_holes']))
+        self.assertTrue(self.rows['inplace']['pass']['failure_visible'])
+        self.assertIn('空场', inplace['message'])
+        self.assertIn('analysis', inplace['report'])
+        self.assertEqual(len(inplace['report']['subjects']), 1)
+        self.assertGreater(inplace['seconds']['analyse'], 0)
+
+    def test_empty_scene_makes_the_jump_on_the_spot_possible(self):
+        result, row = self.results['inplace+empty'], self.rows['inplace+empty']
+        self.assertEqual((result['status'], result['warnings']), ('done', []))
+        self.assertEqual(len(result['instances']), 2)
+        self.assertTrue(all(row['pass'][gate] for gate in ('residual', 'seam', 'identification', 'tracking', 'recall')))
+
+    def test_options_reach_the_bundle(self):
+        source = self.root / 'src' / 'passerby'
+        both = run_engine.compose(source, self.root / 'both', keep=(1, 2))
+        self.assertEqual([s['kept'] for s in both['subjects']], [True, True])
+        other = run_engine.compose(source, self.root / 'other', keep=(2,))
+        self.assertEqual(({i['subject'] for i in other['instances']}, other['subjects'][0]['kept']), ({2}, False))
+        missing = run_engine.compose(source, self.root / 'missing', keep=(7,))
+        self.assertEqual((missing['status'], missing['code']), ('refused', 'error'))
+        no_empty = run_engine.compose(self.root / 'src' / 'single', self.root / 'bare', empty=True)
+        self.assertEqual(no_empty['status'], 'done')
 
 
 if __name__ == '__main__':

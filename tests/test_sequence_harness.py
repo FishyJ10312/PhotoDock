@@ -174,7 +174,7 @@ class EndToEndTests(unittest.TestCase):
 
     def test_summary_applies_the_plan_gates_and_cli_writes_the_report(self):
         summary = evaluate.summarise(self.rows)
-        self.assertEqual((summary['failure_visible']['passed'], summary['failure_visible']['evaluated']), (4, 6))
+        self.assertEqual((summary['failure_visible']['passed'], summary['failure_visible']['evaluated']), (5, 7))
         self.assertFalse(summary['failure_visible']['gate_passed'])
         self.assertTrue(summary['spacing']['gate_passed'])
         report = self.root / 'report.json'
