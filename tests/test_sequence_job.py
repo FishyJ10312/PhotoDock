@@ -205,6 +205,99 @@ class PreviewAndFinal(SequenceJobs):
         self.assertEqual(first[1]['fusion_report'], second[1]['fusion_report'])
 
 
+class PhotoByPhoto(SequenceJobs):
+    """The photographer picks, photo by photo, what goes into the image."""
+
+    def anchors(self):
+        _, preview, _ = self.done(preview=True)
+        return [listed['anchor'] for listed in preview['fusion_report']['subjects']]
+
+    def line(self, frame, which, radius=.006):
+        """A short rough stroke down the middle of that subject in that frame, in 0–1 of the image."""
+        ys, xs = np.nonzero(self.label(frame, which))
+        height, width = self.size
+        x = float(np.median(xs)) / (width - 1)
+        return {'frame': frame, 'radius': radius, 'erase': False,
+                'points': [[x, float(y) / (height - 1)] for y in (np.percentile(ys, 35), np.percentile(ys, 65))]}
+
+    def test_each_photo_keeps_its_own_subjects(self):
+        main, other = self.anchors()
+        row, recipe, output = self.done({'picks': [{'subject': main, 'frames': [20, 3]},
+                                                   {'subject': other, 'frames': [12, 20]}]})
+        report = recipe['fusion_report']
+        self.assertEqual(report['pieces'], [{'frame': 3, 'subjects': [1], 'painted': 0, 'erased': 0},
+                                            {'frame': 12, 'subjects': [2], 'painted': 0, 'erased': 0},
+                                            {'frame': 20, 'subjects': [1, 2], 'painted': 0, 'erased': 0}])
+        self.assertEqual((report['kept'], report['moments']['frames'], report['moments']['requested']),
+                         ([1, 2], [3, 12, 20], None))
+        self.assertGreaterEqual(self.shows(output, 3, synthetic.MAIN), .9)
+        self.assertGreaterEqual(self.shows(output, 20, synthetic.MAIN), .9)
+        self.assertGreaterEqual(self.shows(output, 12, synthetic.OTHER), .9)
+        self.assertGreaterEqual(self.shows(output, 20, synthetic.OTHER), .9)
+        # What was not picked on a photo is not in the image.
+        self.assertGreaterEqual(self.empty_at(output, 3, synthetic.OTHER), .95)
+        self.assertGreaterEqual(self.empty_at(output, 12, synthetic.MAIN), .95)
+        self.assertEqual(recipe['sequence']['picks'][0]['frames'], [3, 20])
+
+    def test_a_rough_stroke_brings_the_whole_subject_of_that_photo_only(self):
+        main, _ = self.anchors()
+        stroke = self.line(7, synthetic.OTHER)
+        _, recipe, output = self.done({'picks': [{'subject': main, 'frames': [3]}], 'paint': [stroke]})
+        report = recipe['fusion_report']
+        self.assertEqual(report['pieces'], [{'frame': 3, 'subjects': [1], 'painted': 0, 'erased': 0},
+                                            {'frame': 7, 'subjects': [], 'painted': 1, 'erased': 0}])
+        self.assertGreaterEqual(self.shows(output, 7, synthetic.OTHER), .9)
+        self.assertGreaterEqual(self.empty_at(output, 7, synthetic.MAIN), .95)
+        self.assertGreaterEqual(self.empty_at(output, 3, synthetic.OTHER), .95)
+        # Painting alone, without any pick, is a choice too.
+        _, recipe, output = self.done({'paint': [stroke]})
+        self.assertEqual((recipe['fusion_report']['moments']['frames'], recipe['fusion_report']['kept']), ([7], []))
+        self.assertGreaterEqual(self.shows(output, 7, synthetic.OTHER), .9)
+
+    def test_painting_on_plain_background_pastes_that_area_of_that_photo(self):
+        main, _ = self.anchors()
+        _, recipe, _ = self.done({'picks': [{'subject': main, 'frames': [3]}],
+                                  'paint': [{'frame': 9, 'radius': .02, 'erase': False, 'points': [[.03, .9]]}]})
+        self.assertEqual(recipe['fusion_report']['pieces'][1], {'frame': 9, 'subjects': [], 'painted': 1, 'erased': 0})
+
+    def test_erasing_takes_a_subject_out_of_one_photo(self):
+        main, _ = self.anchors()
+        ys, xs = np.nonzero(self.label(20, synthetic.MAIN))
+        height, width = self.size
+        cover = {'frame': 20, 'radius': .12, 'erase': True,
+                 'points': [[float(xs.mean()) / (width - 1), float(ys.mean()) / (height - 1)]]}
+        _, recipe, output = self.done({'picks': [{'subject': main, 'frames': [3, 20]}], 'paint': [cover]})
+        self.assertEqual(recipe['fusion_report']['moments']['frames'], [3])
+        self.assertGreaterEqual(self.empty_at(output, 20, synthetic.MAIN), .95)
+        self.assertGreaterEqual(self.shows(output, 3, synthetic.MAIN), .9)
+        row = self.finished(self.submit({'picks': [{'subject': main, 'frames': [20]}], 'paint': [cover]}))
+        self.assertEqual((row['status'], row['output']), ('error', ''))
+        self.assertIn('擦掉', row['error'])
+
+    def test_a_stale_pick_is_refused_with_advice(self):
+        row = self.refused({'picks': [{'subject': {'frame': 3, 'point': [.02, .5]}, 'frames': [3]}]})
+        self.assertIn('重新生成预览', row['error'])
+
+    def test_choices_that_cannot_be_combined_are_rejected_at_submit(self):
+        main = {'frame': 3, 'point': [.2, .5]}
+        stroke = {'frame': 0, 'points': [[.5, .5]], 'radius': .01, 'erase': False}
+        cases = [({'picks': [{'subject': main, 'frames': [3]}], 'keep': [main]}, '只用其中一种'),
+                 ({'paint': [stroke], 'moments': [1, 2]}, '只用其中一种'),
+                 ({'picks': [{'subject': main, 'frames': []}]}, '1 张以上'),
+                 ({'picks': [{'subject': main, 'frames': [3, 3]}]}, '不重复'),
+                 ({'picks': [{'subject': main, 'frames': [24]}]}, '不在所选连拍'),
+                 ({'picks': [{'subject': main}]}, '逐张挑选'),
+                 ({'picks': []}, '至少在一张'),
+                 ({'paint': [dict(stroke, erase='yes')]}, '逐张涂抹'),
+                 ({'paint': [dict(stroke, radius=.5)]}, '笔刷'),
+                 ({'paint': [stroke] * 65}, '逐张涂抹')]
+        for sequence, expected in cases:
+            with self.subTest(sequence=sequence), self.assertRaises(ValueError) as refusal:
+                self.submit(sequence)
+            self.assertIn(expected, str(refusal.exception))
+        self.assertEqual(self.lib.rows('SELECT id FROM jobs'), [])
+
+
 class EmptyScene(SequenceJobs):
     kind = 'inplace'
 

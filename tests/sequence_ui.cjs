@@ -236,6 +236,86 @@ async function view(){
  // In another mode only the mode marker is kept up to date.
  mode='long';ui.sync();assert.equal(elements['studio-view'].attributes['data-studio-mode'],'long');
 }
+// Photo by photo: which subjects and brushed areas each photo puts into the image.
+function photoByPhoto(){
+ const plan=new SequencePlan(),ids=burst(8);
+ assert.match(plan.togglePiece(2,1),/先看预览/);assert.match(plan.addPaint(2,[[.5,.5]],false),/先看预览/);
+ previewed(plan,ids);
+ // Before anything is chosen photo by photo, each chosen moment shows the kept subjects.
+ assert.equal(plan.byPhoto(),false);assert.deepEqual(plan.pieceFrames(),[0,2,4,7]);assert.deepEqual(plan.photoSubjects(4),[1]);assert.deepEqual(plan.photoSubjects(3),[]);
+ // Adding subject 2 to photo 4 only.
+ assert.equal(plan.togglePiece(4,2),'');assert.equal(plan.byPhoto(),true);
+ assert.deepEqual(plan.photoSubjects(4),[1,2]);assert.deepEqual(plan.photoSubjects(2),[1]);
+ assert.deepEqual(plan.payload(ids),{count:5,shadows:true,order:'later',empty:null,picks:[
+  {subject:{frame:4,point:[.41,.63]},frames:[0,2,4,7]},{subject:{frame:5,point:[.8,.2]},frames:[4]}]});
+ assert.match(plan.summary(),/正在逐张挑选：第 1、3、5、8 张会拼进成图/);
+ assert.match(plan.togglePiece(7,2),/这一张里没有主体 2/);
+ // Taking subject 1 out of photo 0 leaves the photo out.
+ assert.equal(plan.togglePiece(0,1),'');assert.deepEqual(plan.pieceFrames(),[2,4,7]);
+ // A brushed area adds a photo; erasing does not.
+ assert.equal(plan.addPaint(6,[[.1,.1],[1.3,.2]],false),'');assert.equal(plan.addPaint(3,[[.5,.5]],true),'');
+ assert.deepEqual(plan.pieceFrames(),[2,4,6,7]);
+ assert.deepEqual(plan.payload(ids).paint,[{frame:6,points:[[.1,.1],[1,.2]],radius:.012,erase:false},{frame:3,points:[[.5,.5]],radius:.012,erase:true}]);
+ assert.equal(plan.undoPaint(),true);assert.equal(plan.paint.length,1);
+ // A number adds the whole photo with the subjects in use, or leaves it out with its strokes.
+ assert.equal(plan.toggleMoment(3),'');assert.deepEqual(plan.photoSubjects(3),[1,2]);
+ assert.equal(plan.toggleMoment(6),'');assert.deepEqual(plan.paint,[]);assert.deepEqual(plan.pieceFrames(),[2,3,4,7]);
+ // A subject box ticked for all photos chosen, or taken out of all of them.
+ assert.equal(plan.toggle(2),'');assert.deepEqual(plan.photoSubjects(4),[1]);assert.equal(plan.isKept(2),false);
+ assert.equal(plan.toggle(2),'');assert.deepEqual([2,3,4,7].map(f=>plan.photoSubjects(f)),[[1,2],[1,2],[1,2],[1]]);
+ assert.equal(plan.toggle(1),'');assert.equal(plan.toggle(2),'');
+ assert.match(plan.problem(ids),/至少在一张照片里挑选/);assert.match(plan.summary(),/还没有挑选任何部分/);
+ assert.match(plan.toggle(2),/都没有主体 2/);
+ // Going back to the automatic choice.
+ plan.resetByPhoto();assert.equal(plan.byPhoto(),false);assert.equal(plan.problem(ids),'');assert.equal('picks' in plan.payload(ids),false);
+ // A preview made photo by photo keeps the choices as the server applied them.
+ plan.togglePiece(5,2);plan.addPaint(1,[[.2,.2]],false);
+ const asked={ids,sequence:plan.payload(ids)};plan.remember('job5',asked);
+ assert.deepEqual(plan.pending.paint,asked.sequence.paint);
+ assert.equal(plan.adopt('job5',recipe({kept:[1,2],moments:{requested:null,frames:[0,1,2,4,5,7],largest_overlap:0},
+  pieces:[{frame:0,subjects:[1]},{frame:1,subjects:[],painted:1},{frame:2,subjects:[1]},{frame:4,subjects:[1]},{frame:5,subjects:[2]},{frame:7,subjects:[1]}]})),true);
+ assert.deepEqual(plan.payload(ids),asked.sequence);assert.deepEqual(plan.pieceFrames(),[0,1,2,4,5,7]);
+ // Another burst forgets them.
+ plan.sync(ids.slice(1));assert.equal(plan.byPhoto(),false);
+ // Strokes are limited.
+ previewed(plan,ids);for(let i=0;i<64;i++)plan.addPaint(0,[[.5,.5]],true);assert.match(plan.addPaint(0,[[.5,.5]],true),/最多 64 笔/);
+}
+async function photoByPhotoView(){
+ const {elements,doc}=page(),plan=new SequencePlan(),toasts=[];
+ let selected=burst(8),changes=0;
+ const ui=new SequenceView(doc,plan,{selected:()=>selected,assets:()=>[],jobs:()=>[],mode:()=>'sequence',busy:()=>false,select(){},changed:()=>{changes++;},toast:(text,error)=>toasts.push([text,!!error]),recipe:async()=>recipe()});
+ const canvas=elements['sequence-canvas'];canvas.getBoundingClientRect=()=>({left:0,top:0,width:100,height:100});canvas.classList={toggle(){}};
+ ui.sync();
+ assert.equal(elements['sequence-brush-erase'].disabled,true);assert.equal(elements['sequence-brush-add'].textContent,'涂抹指出主体');
+ // Before a preview, the brush points out a subject for the whole burst.
+ ui.image={width:100,height:100};elements['sequence-brush-add'].onclick();
+ canvas.onpointerdown({clientX:10,clientY:10});canvas.onpointerup();assert.equal(plan.strokes.length,1);assert.equal(plan.paint.length,0);
+ elements['sequence-smear-undo'].onclick();assert.equal(plan.strokes.length,0);elements['sequence-brush-add'].onclick();
+ previewedFor(plan,selected);ui.render();
+ assert.equal(elements['sequence-brush-add'].textContent,'涂抹加入这张');assert.equal(elements['sequence-brush-erase'].disabled,false);
+ assert.match(elements['sequence-frame-label'].textContent,/第 1 \/ 8 张 · 拼进成图：主体 1/);assert.equal(elements['sequence-pieces-reset'].hidden,true);
+ // A click inside subject 2's box on photo 4 adds it there.
+ ui.frame=4;ui.image={width:100,height:100};canvas.onpointerdown({clientX:80,clientY:40});
+ assert.deepEqual(plan.photoSubjects(4),[1,2]);assert.match(elements['sequence-frame-label'].textContent,/第 5 \/ 8 张 · 拼进成图：主体 1、2/);
+ assert.equal(elements['sequence-pieces-reset'].hidden,false);assert.match(elements['sequence-status'].textContent,/正在逐张挑选/);
+ // Outside any box nothing happens.
+ const before=changes;canvas.onpointerdown({clientX:5,clientY:95});assert.equal(changes,before);
+ // Erasing on photo 3, which is not used.
+ ui.frame=3;elements['sequence-brush-erase'].onclick();assert.match(elements['sequence-smear-note'].textContent,/涂掉不想要的部分/);
+ canvas.onpointerdown({clientX:50,clientY:50});canvas.onpointermove({clientX:60,clientY:50});canvas.onpointerup();
+ assert.deepEqual(plan.paint,[{frame:3,points:[[.5,.5],[.6,.5]],radius:.012,erase:true}]);assert.match(elements['sequence-frame-label'].textContent,/这张不用（擦除 1 笔）/);
+ // Adding on photo 3 brings it in.
+ elements['sequence-brush-add'].onclick();canvas.onpointerdown({clientX:20,clientY:20});canvas.onpointerup();
+ assert.match(elements['sequence-frame-label'].textContent,/拼进成图：涂抹加入 1 笔，擦除 1 笔/);
+ // Every photo can be added by its number while choosing photo by photo.
+ const strip=elements['sequence-moments'].children;assert.equal(strip.some(b=>b.disabled),false);
+ assert.deepEqual(strip.filter(b=>b.pressed).map(b=>b.dataset.sequenceMoment),['0','2','3','4','7']);
+ assert.match(elements['sequence-moments-note'].textContent,/高亮的照片会拼进成图/);assert.equal(elements['sequence-moments-reset'].hidden,true);
+ elements['sequence-smear-undo'].onclick();elements['sequence-smear-undo'].onclick();assert.equal(plan.paint.length,0);
+ // Back to the automatic choice.
+ elements['sequence-pieces-reset'].onclick();assert.equal(plan.byPhoto(),false);assert.equal(ui.tool,null);assert.equal(elements['sequence-pieces-reset'].hidden,true);
+ assert.deepEqual(toasts,[]);
+}
 // Shift+click in the library adds the whole run between two clicks, as shown.
 function rangeSelection(){
  const code=source.slice(source.indexOf('function selectionAfterClick('),source.indexOf('function studioSelectionAction('));
@@ -251,7 +331,7 @@ function rangeSelection(){
  assert.deepEqual(context.click('gone',true),['p8','p7','p5','p9','p6','gone']);
  assert.deepEqual(context.click('p4',true),['p8','p7','p5','p9','p6','gone','p4'],'the last click is not shown any more');
 }
-const cases={range:rangeSelection,plan:planRules,subjects:subjectsAndMoments,smears:smearsAndOrder,studio:studioReadiness,drafts,view};
+const cases={range:rangeSelection,plan:planRules,subjects:subjectsAndMoments,smears:smearsAndOrder,studio:studioReadiness,drafts,view,pieces:photoByPhoto,'pieces-view':photoByPhotoView};
 const run=cases[process.argv[2]];
 if(!run)throw Error('unknown case');
 Promise.resolve(run()).then(()=>{if(process.argv[2]!=='drafts')console.log('ok');},error=>{console.error(error);process.exit(1);});
