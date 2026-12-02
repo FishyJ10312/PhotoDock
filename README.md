@@ -115,6 +115,7 @@ a build that can be shared.
 - `qa/`: acceptance records and research notes
 - `research/`: research tools kept out of the runtime
 - `docs/handoff/`: frozen baseline hashes and source-export records
+- `site/`: the public showcase page, deployed to GitHub Pages
 
 Engineering history and agent handoff notes are in
 [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) and [CHANGELOG.md](CHANGELOG.md). Most of

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhotoDock</title>
+<meta name="description" content="PhotoDock is a local-first photography workstation for macOS on Apple Silicon: wireless camera receiving, verified card import and backup, culling with Lightroom XMP sync, and computational long exposures.">
+<meta property="og:title" content="PhotoDock">
+<meta property="og:description" content="A local-first photography workstation for macOS on Apple Silicon.">
+<meta property="og:image" content="https://fishyj10312.github.io/PhotoDock/img/inbox.webp">
+<style>
+:root{--bg:#f6f4ef;--fg:#1b1a17;--muted:#5f5b52;--card:#fffdf8;--line:#e2ddd2;--accent:#a8782a;--accent-bg:#f1e4c9;--shadow:0 20px 50px -25px rgba(0,0,0,.35)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141412;--fg:#f1eee7;--muted:#a59f93;--card:#1d1c19;--line:#2e2c28;--accent:#d8b06a;--accent-bg:#33291a;--shadow:0 20px 50px -25px rgba(0,0,0,.8)}}
+:root[data-theme="dark"]{--bg:#141412;--fg:#f1eee7;--muted:#a59f93;--card:#1d1c19;--line:#2e2c28;--accent:#d8b06a;--accent-bg:#33291a;--shadow:0 20px 50px -25px rgba(0,0,0,.8)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,"PingFang SC","Noto Sans SC",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{padding:64px 0 40px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:600;letter-spacing:-.01em}
+.logo{width:36px;height:36px;border-radius:9px;background:var(--accent-bg);color:var(--accent);display:grid;place-items:center;font:700 20px Georgia,serif}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.08;letter-spacing:-.03em;margin:28px 0 16px;max-width:15ch}
+.lede{font-size:clamp(17px,2.2vw,20px);color:var(--muted);max-width:60ch;margin:0}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1b1a17}
+.btn:hover{filter:brightness(1.05)}
+.pill{display:inline-block;margin-top:22px;font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+.shot{margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);background:#1a1a18}
+.shot img{display:block;width:100%;height:auto}
+.hero-shot{margin:8px 0 72px}
+section{padding:56px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(24px,3.4vw,32px);letter-spacing:-.02em;line-height:1.2;margin:0 0 12px}
+.kicker{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 8px}
+.feature{display:grid;grid-template-columns:1fr 1.5fr;gap:40px;align-items:center}
+.feature.flip{grid-template-columns:1.5fr 1fr}
+.feature.flip .text{order:2}
+.text p{color:var(--muted);margin:0 0 12px}
+ul.ticks{list-style:none;padding:0;margin:16px 0 0}
+ul.ticks li{padding-left:22px;position:relative;margin:6px 0;color:var(--fg)}
+ul.ticks li::before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:28px}
+.stat b{display:block;font-size:30px;letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:14px}
+table{width:100%;border-collapse:collapse;margin-top:20px;font-size:15px}
+td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600;width:42%}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--accent-bg);color:var(--accent);white-space:nowrap}
+.tag.exp{background:transparent;border:1px solid var(--line);color:var(--muted)}
+footer{padding:40px 0 64px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer p{margin:6px 0}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+@media (max-width:820px){
+ .feature,.feature.flip{grid-template-columns:1fr;gap:24px}
+ .feature.flip .text{order:0}
+ .grid{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(2,1fr)}
+ header{padding-top:40px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><span class="logo">p</span>PhotoDock</div>
+  <h1>From camera to archive, on your own Mac.</h1>
+  <p class="lede">PhotoDock is a local-first photography workstation for macOS on Apple Silicon. It receives photos from the camera over Wi‑Fi, imports and verifies memory cards, keeps a second copy on a NAS, syncs ratings with Lightroom Classic, and builds computational long exposures. Photos never leave your machine.</p>
+  <div class="ctas">
+    <a class="btn primary" href="https://github.com/FishyJ10312/PhotoDock">View source on GitHub</a>
+    <a class="btn" href="https://github.com/FishyJ10312/PhotoDock/releases/tag/v0.4.62">Release notes v0.4.62</a>
+  </div>
+  <span class="pill">Pre-release · run from source · Apache-2.0</span>
+</header>
+
+<figure class="shot hero-shot"><img src="img/inbox.webp" width="1600" height="1000" alt="PhotoDock wireless inbox: receiving status, storage path from camera to archive to NAS, and archive totals"></figure>
+
+<section>
+  <div class="feature">
+    <div class="text">
+      <p class="kicker">Ingest</p>
+      <h2>Nothing is archived until it is verified.</h2>
+      <p>A built-in FTP receiver accepts JPEG, RAW and video straight from the camera and resumes after dropped connections. Card import copies a fixed selection read-only, survives pause, unplug and re-mount, and checks every file with a full SHA-256.</p>
+      <ul class="ticks">
+        <li>Content-addressed de-duplication</li>
+        <li>RAW files keep their existing XMP sidecars</li>
+        <li>Per-shoot reconciliation report: what is archived, what has a verified second copy</li>
+      </ul>
+    </div>
+    <figure class="shot"><img src="img/imports.webp" width="1600" height="1000" loading="lazy" alt="Card import screen with source selection, date filter and pre-import check"></figure>
+  </div>
+</section>
+
+<section>
+  <div class="feature flip">
+    <div class="text">
+      <p class="kicker">Cull</p>
+      <h2>Rate fast, without touching the RAW.</h2>
+      <p>Library grid, 100% loupe, keyboard navigation and side-by-side compare. Star ratings, flags and colour labels are written to Lightroom Classic XMP sidecars, so existing edits in Lightroom stay exactly as they were.</p>
+      <ul class="ticks">
+        <li>Filter by type, rating, flag and colour label</li>
+        <li>Moved originals can be relinked by size and checksum</li>
+      </ul>
+    </div>
+    <figure class="shot"><img src="img/loupe.webp" width="1600" height="1000" loading="lazy" alt="Photo library with filters, a large preview and rating panel"></figure>
+  </div>
+</section>
+
+<section>
+  <div class="feature">
+    <div class="text">
+      <p class="kicker">Computational darkroom</p>
+      <h2>Long exposures from a handheld burst.</h2>
+      <p>Automatic alignment, exposure and white-balance matching, and full-size 16-bit TIFF output from JPEG, HEIF, TIFF or Sony ARW. Group-photo rescue finds closed eyes with Apple Vision and swaps in a better face per person.</p>
+      <ul class="ticks">
+        <li>Manual brush and rectangle masks with drafts</li>
+        <li>Frames that fail to align are listed, previewed and can be excluded</li>
+      </ul>
+    </div>
+    <figure class="shot"><img src="img/studio.webp" width="1600" height="1000" loading="lazy" alt="Computational darkroom with processing modes for long exposure and group-photo rescue"></figure>
+  </div>
+</section>
+
+<section>
+  <p class="kicker">Engineering</p>
+  <h2>Built to never lose an original.</h2>
+  <div class="stats">
+    <div class="stat"><b>1,000+</b><span>Python unit and contract tests</span></div>
+    <div class="stat"><b>~55k</b><span>lines of Python</span></div>
+    <div class="stat"><b>0</b><span>cloud uploads</span></div>
+    <div class="stat"><b>1</b><span>Mac, everything local</span></div>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>Safety invariants</h3><p>Card import is read-only, originals are never modified, and an import ledger records each file so an interrupted job resumes without gaps or duplicates.</p></div>
+    <div class="card"><h3>Local by design</h3><p>The web UI binds to 127.0.0.1 and checks Host, Origin and a session token. Models run in a short-lived isolated worker after a pinned SHA-256 check.</p></div>
+    <div class="card"><h3>Evidence over claims</h3><p>Every feature status links to an acceptance record. Experimental features are labelled as such, including the ones that do not pass yet.</p></div>
+  </div>
+  <table>
+    <tr><td>Backend</td><td>Python 3.12, NumPy, OpenCV, Pillow, rawpy (LibRaw), pyftpdlib, SQLite</td></tr>
+    <tr><td>Interface</td><td>Plain HTML, CSS and JavaScript served locally</td></tr>
+    <tr><td>macOS</td><td>Swift host app, native folder picker, Apple Vision helper</td></tr>
+  </table>
+</section>
+
+<section>
+  <p class="kicker">Status</p>
+  <h2>What works today</h2>
+  <table>
+    <tr><td>FTP receiving, card import, archive, ratings, XMP</td><td><span class="tag">Working</span> Tested with a Sony A7M5 and generated test cards</td></tr>
+    <tr><td>Long exposure</td><td><span class="tag">Limited beta</span> Tested on public RAW bursts</td></tr>
+    <tr><td>Group-photo closed-eye rescue</td><td><span class="tag">Limited beta</span> Tested on public group videos</td></tr>
+    <tr><td>Automatic passer-by and shadow removal</td><td><span class="tag exp">Experimental</span> Does not pass its own 53-target test yet</td></tr>
+  </table>
+  <p style="color:var(--muted);margin-top:20px">There is no signed app yet. To try it, follow <a href="https://github.com/FishyJ10312/PhotoDock#run-from-source">Run from source</a> in the README.</p>
+</section>
+
+<footer>
+  <p>PhotoDock by <a href="https://github.com/FishyJ10312">FishyJ10312</a> · <a href="https://github.com/FishyJ10312/PhotoDock/blob/main/LICENSE">Apache License 2.0</a> · <a href="https://github.com/FishyJ10312/PhotoDock/blob/main/README.zh-CN.md">中文说明</a></p>
+  <p>Screenshots show the real interface (in Chinese) running on a demo library. Sample photos are public-domain images from the scikit-image sample data, including NASA imagery.</p>
+</footer>
+</div>
+</body>
+</html>
