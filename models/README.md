@@ -1,5 +1,25 @@
 # Local pretrained person segmentation
 
+## Installing the model yourself
+
+PhotoDock does not ship these weights, because their redistribution terms are
+not confirmed. To use the experimental passer-by removal, convert them on your
+own Mac:
+
+```sh
+python3.12 -m venv .convert-venv
+.convert-venv/bin/pip install torch==2.8.0 torchvision==0.23.0 onnx numpy opencv-python-headless==5.0.0.93
+curl -LO https://download.pytorch.org/models/deeplabv3_mobilenet_v3_large-fc3c493d.pth
+.convert-venv/bin/python qa/export_person_model_v0423.py --weights deeplabv3_mobilenet_v3_large-fc3c493d.pth
+```
+
+The script checks the download against the official SHA-256 and writes
+`models/person-deeplabv3-mobilenet-v3.onnx`, which `.gitignore` keeps out of
+Git. PhotoDock refuses to load a file whose SHA-256 differs from the one pinned
+below. The conversion tools are not needed to run PhotoDock.
+
+## Details
+
 PhotoDock uses the official torchvision **DeepLabV3 MobileNetV3 Large, COCO_WITH_VOC_LABELS_V1** weights, person class 15. [Model documentation](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.segmentation.deeplabv3_mobilenet_v3_large.html). [Official weights](https://download.pytorch.org/models/deeplabv3_mobilenet_v3_large-fc3c493d.pth).
 
 This is inference with an existing pretrained network, not training or fine-tuning by PhotoDock. No private user images are uploaded or used for learning. The official weights use a COCO subset with Pascal VOC categories; none of the benchmark's ground-truth images or masks were used for learning.
