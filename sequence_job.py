@@ -6,6 +6,12 @@ inside it). The final job names the subjects to keep by those anchors, not by
 number: a number may change between sizes, a point on the subject does not.
 A rough smear on one frame adds whatever foreground it touches as a subject.
 
+Or the photographer picks, photo by photo, what goes into the image: listed
+subjects on chosen photos ('picks'), and brushed areas added to or erased from
+one photo ('paint'). An added area takes in the foreground it touches, so a
+rough stroke over a subject brings its whole outline. Erasing wins over picks;
+the strokes apply in the order given.
+
 Every frame is decoded twice, once to analyse at preview size and once to lay
 the chosen moments at output size, so no full-size frame is kept in memory.
 """
@@ -20,8 +26,9 @@ from sequence_subjects import Subjects
 PREVIEW_SIDE = engine.ANALYSIS_SIDE     # a preview shows exactly what was analysed
 MAX_KEPT, MAX_STROKES, MAX_STROKE_POINTS = 8, 8, 512
 LISTED_SUBJECTS = 12
+MAX_PICKS, MAX_PAINT = 16, 64
 ANALYSIS_BYTES_PER_PIXEL = 6            # one float16 RGB frame of the temporal stack on disk
-OPTIONS = ('count', 'shadows', 'order', 'empty', 'keep', 'strokes', 'moments')
+OPTIONS = ('count', 'shadows', 'order', 'empty', 'keep', 'strokes', 'moments', 'picks', 'paint')
 WARNINGS = {'plate_holes': '底板里可能留有停留过的主体，请检查主体经过的位置；补拍一张空场照片可以避免',
             'moments_overlap': '瞬间之间有重叠，后面的盖住了前面的一部分；可以减少瞬间数量',
             'empty_unusable': '空场照片与连拍的画面或曝光对不上，没有使用'}
@@ -38,6 +45,45 @@ def _frame(value, total):
     if type(value) is not int or not 0 <= value < total:
         raise ValueError('时间合成指定的照片不在所选连拍里')
     return value
+
+
+def _stroke(stroke, total):
+    points, radius = stroke['points'], stroke['radius']
+    if not isinstance(points, list) or not 1 <= len(points) <= MAX_STROKE_POINTS:
+        raise ValueError('每处涂抹须有 1–%d 个点' % MAX_STROKE_POINTS)
+    if type(radius) not in (int, float) or not 0 < radius <= .25:
+        raise ValueError('涂抹笔刷大小无效')
+    return {'frame': _frame(stroke['frame'], total), 'points': [_point(p) for p in points], 'radius': float(radius)}
+
+
+def by_photo(value, total):
+    """The per-photo choices ('picks', 'paint') of a submission, checked; (None, []) when not given."""
+    picks, paint = value.get('picks'), value.get('paint') or []
+    if picks is not None:
+        if not isinstance(picks, list) or len(picks) > MAX_PICKS or not all(
+                isinstance(p, dict) and set(p) == {'subject', 'frames'} and isinstance(p['subject'], dict)
+                and set(p['subject']) == {'frame', 'point'} for p in picks):
+            raise ValueError('逐张挑选的主体最多 %d 个' % MAX_PICKS)
+        checked = []
+        for pick in picks:
+            frames = pick['frames']
+            if not isinstance(frames, list) or not 1 <= len(frames) <= total or len(set(map(repr, frames))) != len(frames):
+                raise ValueError('每个挑选的主体须指定 1 张以上不重复的照片')
+            checked.append({'subject': {'frame': _frame(pick['subject']['frame'], total),
+                                        'point': _point(pick['subject']['point'])},
+                            'frames': sorted(_frame(f, total) for f in frames)})
+        picks = checked
+    if not isinstance(paint, list) or len(paint) > MAX_PAINT or not all(
+            isinstance(s, dict) and set(s) == {'frame', 'points', 'radius', 'erase'} and type(s['erase']) is bool
+            for s in paint):
+        raise ValueError('逐张涂抹最多 %d 笔' % MAX_PAINT)
+    paint = [dict(_stroke(s, total), erase=s['erase']) for s in paint]
+    if picks is not None or paint:
+        if value.get('keep') is not None or value.get('moments') is not None:
+            raise ValueError('逐张挑选时不再按主体和瞬间整组选择，请只用其中一种方式')
+        if not paint and not any(p['frames'] for p in picks):
+            raise ValueError('请至少在一张照片里挑选要拼进成图的部分')
+    return picks, paint
 
 
 def options(value, ids):
@@ -65,23 +111,16 @@ def options(value, ids):
     if not isinstance(strokes, list) or len(strokes) > MAX_STROKES or not all(
             isinstance(s, dict) and set(s) == {'frame', 'points', 'radius'} for s in strokes):
         raise ValueError('涂抹最多 %d 处' % MAX_STROKES)
-    checked = []
-    for stroke in strokes:
-        points, radius = stroke['points'], stroke['radius']
-        if not isinstance(points, list) or not 1 <= len(points) <= MAX_STROKE_POINTS:
-            raise ValueError('每处涂抹须有 1–%d 个点' % MAX_STROKE_POINTS)
-        if type(radius) not in (int, float) or not 0 < radius <= .25:
-            raise ValueError('涂抹笔刷大小无效')
-        checked.append({'frame': _frame(stroke['frame'], len(ids)), 'points': [_point(p) for p in points],
-                        'radius': float(radius)})
+    checked = [_stroke(stroke, len(ids)) for stroke in strokes]
     moments = value.get('moments')
     if moments is not None:
         if (not isinstance(moments, list) or not 2 <= len(moments) <= engine.MAX_FRAMES
                 or len(set(map(repr, moments))) != len(moments)):
             raise ValueError('请选择至少 2 个不重复的瞬间')
         moments = sorted(_frame(m, len(ids)) for m in moments)
+    picks, paint = by_photo(value, len(ids))
     return {'count': count, 'shadows': shadows, 'order': order, 'empty': empty, 'keep': keep,
-            'strokes': checked, 'moments': moments}
+            'strokes': checked, 'moments': moments, 'picks': picks, 'paint': paint}
 
 
 def validate(lib, params, version):
@@ -168,6 +207,64 @@ def subject_at(subjects, frame, point):
         if mask is not None and mask[y, x]:
             return sid
     return None
+
+
+def pieces(subjects, chosen, shape):
+    """The photographer's per-photo choices as masks: (with shadows, without) per frame, None where nothing.
+
+    Also returns the subject ids used and, per frame, what went into it.
+    """
+    total = len(subjects.analysis.regions)
+    kept, tops, used, report = [None] * total, [None] * total, [], {}
+
+    def entry(frame):
+        return report.setdefault(frame, {'frame': frame, 'subjects': [], 'painted': 0, 'erased': 0})
+
+    def add(frame, mask, top):
+        kept[frame] = mask if kept[frame] is None else kept[frame] | mask
+        tops[frame] = top if tops[frame] is None else tops[frame] | top
+
+    for pick in chosen['picks'] or []:
+        sid = subject_at(subjects, pick['subject']['frame'], pick['subject']['point'])
+        if sid is None:
+            raise ValueError('挑选的主体在这次分析里没有找到，请重新生成预览后再选择。')
+        missing = [f for f in pick['frames'] if subjects.mask(sid, f) is None]
+        if missing:
+            raise ValueError('主体 %d 不在第 %s 张里，请重新生成预览后再选择。' % (sid, '、'.join(str(f + 1) for f in missing)))
+        if sid not in used:
+            used.append(sid)
+        for frame in pick['frames']:
+            add(frame, subjects.mask(sid, frame, chosen['shadows']), subjects.mask(sid, frame, False))
+            if sid not in entry(frame)['subjects']:
+                entry(frame)['subjects'].append(sid)
+    for stroke in chosen['paint']:
+        frame = stroke['frame']
+        if subjects.analysis.regions[frame] is None:
+            raise ValueError('第 %d 张的曝光和其他照片差得太多，没有参与合成，不能在它上面挑选。' % (frame + 1))
+        area = stroke_mask(stroke, shape)
+        if stroke['erase']:
+            entry(frame)['erased'] += 1
+            if kept[frame] is not None:
+                kept[frame], tops[frame] = kept[frame] & ~area, tops[frame] & ~area
+            continue
+        # A rough stroke over a subject brings its whole outline in this photo, and fills what the outline missed.
+        labels = subjects.analysis.labels[frame]
+        touched = np.unique(labels[area & (labels > 0)])
+        area = area | np.isin(labels, touched[touched > 0])
+        add(frame, area, area)
+        entry(frame)['painted'] += 1
+    for frame in range(total):
+        if kept[frame] is not None and not kept[frame].any():
+            kept[frame] = tops[frame] = None
+    frames = [f for f in range(total) if kept[f] is not None]
+    if not frames:
+        raise ValueError('挑选的部分都被擦掉了，请至少在一张照片里留下要拼进成图的部分。')
+    listed = []
+    for frame in frames:
+        item = report.get(frame, {'frame': frame, 'subjects': [], 'painted': 0, 'erased': 0})
+        item['subjects'].sort()
+        listed.append(item)
+    return kept, tops, sorted(used), listed
 
 
 def describe(subjects):
@@ -306,7 +403,12 @@ def run(composer, jid, params):
         if sid not in smeared:
             smeared.append(sid)
     subjects.require()
-    if chosen['keep'] is not None:
+    picked = None
+    if chosen['picks'] is not None or chosen['paint']:
+        kept, tops, keep, picked = pieces(subjects, chosen, small)
+        moments = [entry['frame'] for entry in picked]
+        bodies = tops
+    elif chosen['keep'] is not None:
         keep = []
         for anchor in chosen['keep']:
             sid = subject_at(subjects, anchor['frame'], anchor['point'])
@@ -317,20 +419,21 @@ def run(composer, jid, params):
     else:
         keep = smeared or [1]
     listed = describe(subjects)
-    kept, tops = subjects.masks(keep, chosen['shadows']), subjects.masks(keep, False)
-    bodies = subjects.moments(keep)
-    if chosen['moments'] is not None:
-        moments = chosen['moments']
-        missing = [m for m in moments if kept[m] is None or not kept[m].any()]
-        if missing:
-            raise ValueError('第 ' + '、'.join(str(m + 1) for m in missing) + ' 张里没有要保留的主体，请改选其他瞬间。')
-    else:
-        moments = engine.pick_frames(bodies, chosen['count'], tops)
+    if picked is None:
+        kept, tops = subjects.masks(keep, chosen['shadows']), subjects.masks(keep, False)
+        bodies = subjects.moments(keep)
+        if chosen['moments'] is not None:
+            moments = chosen['moments']
+            missing = [m for m in moments if kept[m] is None or not kept[m].any()]
+            if missing:
+                raise ValueError('第 ' + '、'.join(str(m + 1) for m in missing) + ' 张里没有要保留的主体，请改选其他瞬间。')
+        else:
+            moments = engine.pick_frames(bodies, chosen['count'], tops)
     measured = [mask if mask is not None else top for mask, top in zip(bodies, tops)]
     crowded = engine.crowding(measured, moments, tops)
     if crowded > engine.OVERLAP_MAX:
         warnings.append('moments_overlap')
-    warnings += [w for w in subjects.warnings(keep[0]) if w not in warnings]
+    warnings += [w for w in subjects.warnings(keep[0] if keep else None) if w not in warnings]
     progress(.6)
 
     control.checkpoint(jid, 'merging')
@@ -362,8 +465,9 @@ def run(composer, jid, params):
                            if key in analysed},
               'frames': analysed['frames'], 'subjects': listed, 'subjects_found': len(subjects.groups),
               'kept': keep, 'smeared': smeared,
-              'moments': {'requested': None if chosen['moments'] is not None else chosen['count'], 'frames': moments,
-                          'largest_overlap': round(crowded, 4)},
+              'moments': {'requested': None if chosen['moments'] is not None or picked is not None else chosen['count'],
+                          'frames': moments, 'largest_overlap': round(crowded, 4)},
+              'pieces': picked,
               'render': rendered, 'warnings': warnings, 'person_model': None}
     if empty_report is not None:
         fusion['empty_scene'] = dict(empty_report, **analysed.get('empty_scene', {}))

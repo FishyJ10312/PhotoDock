@@ -21,6 +21,8 @@ class SequenceUiTests(unittest.TestCase):
     def test_readiness_and_payload_in_the_real_studio_code(self): self.run_case('studio')
     def test_view_lists_subjects_and_moments_and_acts_on_the_plan(self): self.run_case('view')
     def test_shift_click_selects_a_run_of_photos(self): self.run_case('range')
+    def test_each_photo_keeps_its_own_subjects_and_brushed_areas(self): self.run_case('pieces')
+    def test_view_picks_and_brushes_photo_by_photo(self): self.run_case('pieces-view')
 
     def test_drafts_from_the_page_pass_the_server_and_bad_ones_do_not(self):
         drafts = json.loads(self.run_case('drafts'))
