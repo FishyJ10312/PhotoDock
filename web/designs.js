@@ -4,11 +4,12 @@
  const root=document.documentElement;
  root.dataset.design='b';root.dataset.designPreview='false';
  root.classList.add('design-preview','workspace-live');
+ root.dataset.skin='quiet';
  const $=s=>document.querySelector(s);
  document.title='PhotoDock · 石墨暗房';
  const icons={inbox:'inbox',imports:'download',library:'images',studio:'sliders-horizontal',settings:'settings'};
  const svg=name=>'<svg class="pd-icon" aria-hidden="true"><use href="/ui-icons.svg#'+name+'"></use></svg>';
- for(const button of document.querySelectorAll('[data-view]')){const old=button.querySelector('svg');if(old)old.outerHTML=svg(icons[button.dataset.view]);}
+ for(const button of document.querySelectorAll('[data-view]')){const old=button.querySelector('svg');if(old)old.outerHTML=svg(icons[button.dataset.view]);if(button.classList.contains('nav')&&!button.title)button.title=button.textContent.replace(/\d+$/,'').trim();}
  $('.sidebar-label').textContent='你的工作空间';$('.brand small').textContent='摄影工作台';
  $('.sidebar-bottom b').textContent='v'+(document.querySelector('meta[name="photodock-version"]')?.content||'');
  const queue=document.createElement('button');queue.type='button';queue.id='design-queue-open';queue.className='text-btn';queue.innerHTML=svg('inbox')+'<span>收件队列</span>';$('.topbar>div').append(queue);
@@ -38,6 +39,9 @@
  for(const b of layout.querySelectorAll('[data-library-layout]'))b.onclick=()=>{remember('library-layout',b.dataset.libraryLayout);applyLayout(b.dataset.libraryLayout,layout.querySelector('input').value);};
  layout.querySelector('input').oninput=e=>{remember('library-thumb',e.target.value);applyLayout('grid',e.target.value);};
  applyLayout(recall('library-layout')==='grid'?'grid':'strip',recall('library-thumb'));
+ // Quiet skin: compact filter labels; full wording stays as the accessible name.
+ for(const b of document.querySelectorAll('[data-library-rating]')){const v=b.dataset.libraryRating;if(/^\d$/.test(v)){b.setAttribute('aria-label',b.textContent.trim());b.textContent=v+'★+';}}
+ {const s=$('.library-date-options>summary');if(s){s.setAttribute('aria-label',s.textContent.trim());s.textContent='日期';}}
  // Maintenance actions sit behind one "更多" menu instead of the main toolbar.
  const more=document.createElement('details');more.className='library-more';more.innerHTML='<summary class="text-btn">更多</summary><div class="library-more-menu" role="group" aria-label="更多照片库操作"></div>';
  const relinkButton=$('#library-relink');if(relinkButton){relinkButton.classList.remove('button','secondary');relinkButton.classList.add('text-btn');more.querySelector('.library-more-menu').append(relinkButton);}
@@ -77,6 +81,8 @@
    }
   }
   current=asset||null;
+  for(const card of grid.querySelectorAll('.asset-card.quiet-current'))card.classList.remove('quiet-current');
+  if(asset)grid.querySelector('.photo[data-id="'+CSS.escape(asset.id)+'"]')?.closest('.asset-card')?.classList.add('quiet-current');
   const stage=$('.design-preview-image'),image=stage.querySelector('img'),placeholder=stage.querySelector('.design-preview-placeholder');
   {const x=$('#design-auto-xmp');if(asset&&asset.kind!=='raw'){delete x.dataset.xmpAsset;x.textContent='星级保存在 PhotoDock';x.dataset.xmpState='local';}else{x.dataset.xmpAsset=asset?.id||'';x.dataset.xmpRating=String(asset?.rating||0);}}$('#design-auto-retry').dataset.xmpAutoRetry=asset?.id||'';autoXmp?.paint();
   stage.disabled=!asset;$('#design-file-xmp').disabled=!asset||ratingBusy;$('#design-file-info').disabled=!asset;$('#design-file-relink').disabled=!asset;
