@@ -217,3 +217,86 @@ html[data-skin=quiet] .review-dialog .label-swatch{width:16px;height:16px;min-he
 html[data-skin=quiet] .review-dialog .label-red{background:#c4554d}html[data-skin=quiet] .review-dialog .label-yellow{background:#c9b04a}html[data-skin=quiet] .review-dialog .label-green{background:#5f9a68}html[data-skin=quiet] .review-dialog .label-blue{background:#4f78b0}html[data-skin=quiet] .review-dialog .label-purple{background:#8a62a8}
 html[data-skin=quiet] .review-dialog .label-swatch[aria-pressed=true]{border-color:var(--ink)}
 html[data-skin=quiet] .review-dialog .label-swatch:hover:not(:disabled){filter:brightness(1.2)}
+
+/* ---------- Inbox ---------- */
+html[data-skin=quiet] #inbox-view>.heading .eyebrow,html[data-skin=quiet] #inbox-view>.heading p,html[data-skin=quiet] .connection-graphic{display:none}
+html[data-skin=quiet] #inbox-view>.heading{margin:24px 0 18px}
+html[data-skin=quiet] #inbox-view>.heading h1{font-size:20px;font-weight:600}
+html[data-skin=quiet] .inbox-layout{gap:16px}
+html[data-skin=quiet] .receive-panel{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:20px 24px;text-align:left;display:flex;flex-direction:column}
+html[data-skin=quiet] .receive-panel .panel-top .label{font-size:12px;color:var(--secondary)}
+html[data-skin=quiet] .receive-panel .tag,html[data-skin=quiet] .tiny-tag{background:transparent;border:1px solid var(--line);color:var(--muted);font-size:10.5px;border-radius:4px;padding:1px 6px}
+html[data-skin=quiet] .receive-panel h2{font-size:20px;font-weight:500;letter-spacing:-.01em;margin:auto 0 8px}
+html[data-skin=quiet] .receive-panel>p{font-size:12px;line-height:1.7;color:var(--muted);margin:0 0 20px}
+html[data-skin=quiet] .receive-panel>p br{display:none}
+html[data-skin=quiet] #receiver-toggle{align-self:flex-start}
+html[data-skin=quiet] .receive-foot{margin-top:auto;padding-top:14px;border-color:var(--line);font-size:12px;color:var(--muted)}
+html[data-skin=quiet] .dot{width:6px;height:6px;background:#45454b}html[data-skin=quiet] .dot.live{background:var(--ok);box-shadow:0 0 0 3px rgba(134,185,142,.15)}
+html[data-skin=quiet] .storage-panel{padding:20px}
+html[data-skin=quiet] .storage-panel .card-title{margin-bottom:18px}
+html[data-skin=quiet] .storage-panel h3{font-size:13px;font-weight:600}
+html[data-skin=quiet] .route-icon{background:transparent;border:1px solid var(--line);border-radius:50%;width:26px;height:26px;padding:0;display:grid;place-items:center;font:10.5px/1 "SF Mono",ui-monospace,Menlo,monospace;color:var(--muted)}
+html[data-skin=quiet] .route-line{height:14px;margin:3px 0 3px 13px;border-left:1px solid var(--line)}
+html[data-skin=quiet] .route-step b{font-size:12px;margin:4px 0 3px}
+html[data-skin=quiet] .route-step small,html[data-skin=quiet] .route-step em{font-size:11px;color:var(--muted)}
+html[data-skin=quiet] .storage-note{background:transparent;padding:14px 0 0;margin-top:18px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+html[data-skin=quiet] .stats{padding:20px 0;margin-bottom:12px;border-color:var(--line)}
+html[data-skin=quiet] .stats>div{border-color:var(--line)}
+html[data-skin=quiet] .stats span{font-size:11px;color:var(--muted)}
+html[data-skin=quiet] .stats b{font-size:24px;font-weight:400;margin:6px 0;letter-spacing:-.01em}
+html[data-skin=quiet] .stats small,html[data-skin=quiet] .stats .text-btn{font-size:11px;color:var(--muted);padding:0}
+html[data-skin=quiet] .section-head{margin:24px 0 10px}
+html[data-skin=quiet] .section-head h3{font-size:13px;font-weight:600}
+html[data-skin=quiet] .section-head .subtle{font-size:11px}
+html[data-skin=quiet] .events{padding:0 16px;background:transparent;border:1px solid var(--line)}
+html[data-skin=quiet] .event{padding:9px 0;font-size:12px;border-color:#202023;color:var(--secondary)}
+html[data-skin=quiet] .event time{font:11px "SF Mono",ui-monospace,Menlo,monospace;color:var(--muted)}
+html[data-skin=quiet] .empty{background:transparent;border-color:var(--line)}
+
+/* ---------- Shared page furniture ---------- */
+html[data-skin=quiet] .view>.heading .eyebrow,html[data-skin=quiet] .view>.heading p{display:none}
+html[data-skin=quiet] .view>.heading{margin:24px 0 18px}
+html[data-skin=quiet] .view>.heading h1{font-size:20px;font-weight:600}
+html[data-skin=quiet] .card h3,html[data-skin=quiet] .card-title h3{font-size:13px;font-weight:600}
+html[data-skin=quiet] input[type=radio],html[data-skin=quiet] input[type=checkbox],html[data-skin=quiet] input[type=range]{accent-color:var(--ink)}
+html[data-skin=quiet] input:not([type=radio]):not([type=checkbox]):not([type=range]),html[data-skin=quiet] select,html[data-skin=quiet] textarea{background:var(--bg);border-color:var(--line);color:var(--ink);border-radius:6px}
+html[data-skin=quiet] .pd-select>button{background:var(--bg);border-color:var(--line)}
+html[data-skin=quiet] .field-note{font-size:11px;color:var(--muted);line-height:1.7}
+html[data-skin=quiet] .button.primary:disabled,html[data-skin=quiet] .primary:disabled{background:transparent;border-color:var(--line);color:var(--muted);opacity:1}
+html[data-skin=quiet] .button.secondary:disabled{opacity:.45}
+html[data-skin=quiet] dialog{background:var(--paper);border:1px solid var(--line);border-radius:10px;color:var(--ink)}
+html[data-skin=quiet] dialog::backdrop{background:rgba(0,0,0,.6)}
+
+/* ---------- Imports ---------- */
+html[data-skin=quiet] .imports-destination{padding:14px 18px;gap:14px}
+html[data-skin=quiet] .imports-destination span:not(.folder-symbol){font-size:11px;color:var(--muted)}
+html[data-skin=quiet] .imports-destination strong{font-size:13px;font-weight:500}
+html[data-skin=quiet] .imports-destination small{font-size:11px;color:var(--muted)}
+html[data-skin=quiet] .folder-symbol{color:var(--muted)}
+html[data-skin=quiet] .imports-upload-note{font-size:11px;color:var(--muted);margin:10px 0 14px}
+html[data-skin=quiet] .imports-methods{gap:10px}
+html[data-skin=quiet] .imports-method{background:transparent;border:1px solid var(--line);border-radius:8px;padding:12px 16px;min-height:0}
+html[data-skin=quiet] .imports-method:hover{background:var(--paper)}
+html[data-skin=quiet] .imports-method.active,html[data-skin=quiet] .imports-method[aria-pressed=true]{background:var(--paper);border-color:#4a4a50}
+html[data-skin=quiet] .imports-method b{font-size:13px;font-weight:500}
+html[data-skin=quiet] .imports-method small{font-size:11px;color:var(--muted)}
+html[data-skin=quiet] .imports-method em{font-style:normal;font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 5px;background:transparent}
+html[data-skin=quiet] .imports-method-icon{color:var(--muted)}
+html[data-skin=quiet] .imports-setup,html[data-skin=quiet] .imports-review{padding:18px 20px}
+html[data-skin=quiet] .imports-source-location{background:transparent;border-color:var(--line)}
+html[data-skin=quiet] .imports-summary b{font-size:20px;font-weight:400}
+html[data-skin=quiet] .imports-summary span{font-size:11px;color:var(--muted)}
+html[data-skin=quiet] .imports-preview-scroll{border-color:var(--line);background:transparent}
+html[data-skin=quiet] .imports-preview th{font-size:11px;font-weight:500;color:var(--muted)}
+html[data-skin=quiet] .imports-tasks-empty{background:transparent;color:var(--muted);font-size:12px}
+
+/* ---------- Settings / darkroom ---------- */
+html[data-skin=quiet] .settings-form h2,html[data-skin=quiet] .destination-heading h2{font-size:15px;font-weight:600}
+html[data-skin=quiet] .folder-location{background:transparent;border-color:var(--line);padding:12px 16px}
+html[data-skin=quiet] .folder-location strong{font-size:14px;font-weight:500}
+html[data-skin=quiet] .archive-card{background:transparent;border-color:var(--line)}
+html[data-skin=quiet] .storage-disclosure{background:transparent;border-color:var(--line)}
+html[data-skin=quiet] .storage-disclosure>summary{font-size:13px}
+html[data-skin=quiet] .beta{background:transparent;border:1px solid var(--line);color:var(--muted);font-size:10.5px;padding:1px 6px}
+html[data-skin=quiet] .draft-recovery{background:var(--paper);border-color:var(--line)}
+html[data-skin=quiet] .canvas-empty,html[data-skin=quiet] #roi-canvas{background:#0a0a0a}
