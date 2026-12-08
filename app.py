@@ -131,7 +131,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
             if path == '/':
                 html = (BASE / 'web/index.html').read_text().replace('__TOKEN__', token).replace('__VERSION__', APP_VERSION)
                 self.send(html.encode(), content_type='text/html; charset=utf-8')
-            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/batch_report.js', '/database_backup.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css', '/group_rescue.js'):
+            elif path in ('/xmp-auto.js', '/xmp-sync.js', '/ui-controls.js', '/ui-core.css', '/relink.js', '/relink.css', '/designs.js', '/designs.css', '/quiet.css', '/batch_report.js', '/database_backup.js', '/ui-icons.svg', '/vendor/basecoat.js', '/vendor/select.js', '/app.js', '/settings.js', '/cameras.js', '/imports.js', '/import_details.js', '/import_history.js', '/library.js', '/asset_details.js', '/review.js', '/drafts.js', '/batch_ratings.js', '/workspace.css', '/review.css', '/style.css', '/brush.js', '/brush.css', '/group_rescue.js'):
                 self.file(BASE / 'web' / path[1:])
             elif path == '/api/xmp-sync/status':
                 try:self.send(xmp_sync.status({'id':parse_qs(url.query).get('id',[''])[0]}))
