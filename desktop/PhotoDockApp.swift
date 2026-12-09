@@ -1,9 +1,10 @@
-// macOS14+ menu-bar host. This file owns UI/process lifetime only: no camera
+// macOS14+ menu-bar host with a native console window. This file owns UI/process lifetime only: no camera
 // discovery, source-photo reads, settings migration, or automatic login changes.
 import AppKit
 import CryptoKit
 import Foundation
 import ServiceManagement
+import WebKit
 import Darwin
 
 private enum HostError: LocalizedError {
@@ -231,6 +232,7 @@ private final class OutputLines {
     private var session: URLSession!
     private let selectedRootKey = "PhotoDockSelectedDataRoot"
     private let notificationName = Notification.Name("com.photodock.desktop.open-console")
+    private var consoleWindow: ConsoleWindowController?
 
     init(options: LaunchOptions) { self.options = options; super.init() }
     private var console: URL { URL(string: "http://127.0.0.1:\(options.port)/")! }
@@ -290,6 +292,8 @@ private final class OutputLines {
         headline.isEnabled = false; detail.isEnabled = false
         menu.addItem(headline); menu.addItem(detail); menu.addItem(.separator())
         for item in [openItem, retryItem, chooseItem] { item.target = self; menu.addItem(item) }
+        let browserItem = NSMenuItem(title: "在浏览器中打开", action: #selector(openInBrowser), keyEquivalent: "")
+        browserItem.target = self; menu.insertItem(browserItem, at: menu.index(of: openItem) + 1)
         menu.addItem(.separator())
         let logs = NSMenuItem(title: "打开日志…", action: #selector(openLogs), keyEquivalent: "")
         logs.target = self; menu.addItem(logs)
@@ -711,7 +715,81 @@ private final class OutputLines {
             dialog.addButton(withTitle: "好"); NSApp.activate(ignoringOtherApps: true); dialog.runModal()
         }
     }
-    @objc private func openConsole() { _ = NSWorkspace.shared.open(console) }
+    @objc private func openConsole() {
+        if consoleWindow == nil {
+            consoleWindow = ConsoleWindowController(console: console, onClose: { NSApp.setActivationPolicy(.accessory) })
+            setupMainMenu()
+            NSApp.applicationIconImage = Self.dockIcon()
+        }
+        NSApp.setActivationPolicy(.regular)
+        consoleWindow?.show()
+    }
+    // Drawn at runtime so the Dock shows a real icon without a bundled .icns.
+    private static func dockIcon() -> NSImage {
+        NSImage(size: NSSize(width: 512, height: 512), flipped: false) { rect in
+            let tile = rect.insetBy(dx: 50, dy: 50)
+            let path = NSBezierPath(roundedRect: tile, xRadius: 92, yRadius: 92)
+            NSGraphicsContext.saveGraphicsState()
+            let shadow = NSShadow(); shadow.shadowBlurRadius = 18; shadow.shadowOffset = NSSize(width: 0, height: -8)
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.3); shadow.set()
+            NSGradient(starting: NSColor(calibratedRed: 0.29, green: 0.62, blue: 1, alpha: 1),
+                       ending: NSColor(calibratedRed: 0.0, green: 0.36, blue: 0.86, alpha: 1))?.draw(in: path, angle: -90)
+            NSGraphicsContext.restoreGraphicsState()
+            let config = NSImage.SymbolConfiguration(pointSize: 230, weight: .medium)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
+            if let symbol = NSImage(systemSymbolName: "camera.aperture", accessibilityDescription: nil)?.withSymbolConfiguration(config) {
+                let size = symbol.size
+                symbol.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
+            }
+            return true
+        }
+    }
+    @objc private func openInBrowser() { _ = NSWorkspace.shared.open(console) }
+    @objc private func reloadConsole() { consoleWindow?.reload() }
+    private func setupMainMenu() {
+        let main = NSMenu()
+        func submenu(_ title: String, _ items: [NSMenuItem]) {
+            let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let sub = NSMenu(title: title); items.forEach(sub.addItem); holder.submenu = sub; main.addItem(holder)
+        }
+        func item(_ title: String, _ action: Selector?, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) -> NSMenuItem {
+            let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            entry.keyEquivalentModifierMask = modifiers; entry.target = target; return entry
+        }
+        submenu("PhotoDock", [
+            item("关于 PhotoDock", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+            .separator(),
+            item("隐藏 PhotoDock", #selector(NSApplication.hide(_:)), "h"),
+            item("隐藏其他", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item("全部显示", #selector(NSApplication.unhideAllApplications(_:)), ""),
+            .separator(),
+            item("退出 PhotoDock", #selector(requestQuit), "q", target: self),
+        ])
+        submenu("编辑", [
+            item("撤销", Selector(("undo:")), "z"),
+            item("重做", Selector(("redo:")), "z", [.command, .shift]),
+            .separator(),
+            item("剪切", #selector(NSText.cut(_:)), "x"),
+            item("拷贝", #selector(NSText.copy(_:)), "c"),
+            item("粘贴", #selector(NSText.paste(_:)), "v"),
+            item("全选", #selector(NSText.selectAll(_:)), "a"),
+        ])
+        submenu("显示", [
+            item("重新载入", #selector(reloadConsole), "r", target: self),
+            item("在浏览器中打开", #selector(openInBrowser), "", target: self),
+            .separator(),
+            item("进入全屏幕", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ])
+        let window = [
+            item("最小化", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("缩放", #selector(NSWindow.performZoom(_:)), ""),
+            .separator(),
+            item("关闭窗口", #selector(NSWindow.performClose(_:)), "w"),
+        ]
+        submenu("窗口", window)
+        NSApp.mainMenu = main
+        NSApp.windowsMenu = main.items.last?.submenu
+    }
     @objc private func openLogs() {
         if let file = log?.url { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
@@ -753,6 +831,158 @@ private final class OutputLines {
         } catch { showError("未能更改登录启动：\(error.localizedDescription)", alert: true) }
     }
     @objc private func openLoginSettings() { SMAppService.openSystemSettingsLoginItems() }
+}
+
+// The console in its own Mac window: the same local page, shown in WebKit with
+// native window chrome. Pages outside the local console open in the browser.
+@MainActor private final class ConsoleWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+    private let console: URL
+    private let onClose: () -> Void
+    private let window: NSWindow
+    private let webView: WKWebView
+    private var loaded = false
+
+    init(console: URL, onClose: @escaping () -> Void) {
+        self.console = console; self.onClose = onClose
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        // Lets the page leave room for the traffic lights; user scripts are not subject to the page CSP.
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "document.documentElement.classList.add('native-window')",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.setValue(false, forKey: "drawsBackground")
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 860),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          backing: .buffered, defer: false)
+        super.init()
+        window.title = "PhotoDock"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 980, height: 640)
+        window.tabbingMode = .disallowed
+        window.delegate = self
+        let effect = NSVisualEffectView()
+        effect.material = .underWindowBackground; effect.blendingMode = .behindWindow; effect.state = .followsWindowActiveState
+        window.contentView = effect
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        webView.navigationDelegate = self; webView.uiDelegate = self
+        webView.allowsMagnification = false
+        effect.addSubview(webView)
+        let drag = WindowDragStrip()
+        drag.translatesAutoresizingMaskIntoConstraints = false
+        effect.addSubview(drag)
+        NSLayoutConstraint.activate([
+            webView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+            webView.topAnchor.constraint(equalTo: effect.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
+            drag.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 90),
+            drag.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+            drag.topAnchor.constraint(equalTo: effect.topAnchor),
+            drag.heightAnchor.constraint(equalToConstant: 14),
+        ])
+        if !window.setFrameUsingName("PhotoDockConsole") { window.center() }
+        window.setFrameAutosaveName("PhotoDockConsole")
+    }
+
+    func show() {
+        if !loaded { loaded = true; webView.load(URLRequest(url: console)) }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+    func reload() { if loaded { webView.reload() } else { show() } }
+    func windowWillClose(_ notification: Notification) { onClose() }
+
+    private func isConsole(_ url: URL?) -> Bool {
+        guard let url = url else { return false }
+        if url.scheme == "blob" || url.scheme == "about" || url.scheme == "data" { return true }
+        return url.host == console.host && url.port == console.port
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences,
+                 decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+        if navigationAction.shouldPerformDownload { decisionHandler(.download, preferences); return }
+        if !isConsole(navigationAction.request.url) {
+            if let url = navigationAction.request.url { NSWorkspace.shared.open(url) }
+            decisionHandler(.cancel, preferences); return
+        }
+        decisionHandler(.allow, preferences)
+    }
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        let disposition = (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        decisionHandler(!navigationResponse.canShowMIMEType || disposition.lowercased().hasPrefix("attachment") ? .download : .allow)
+    }
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { showLoadError(error) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { showLoadError(error) }
+    private func showLoadError(_ error: Error) {
+        if (error as NSError).code == NSURLErrorCancelled { return }
+        let alert = NSAlert(); alert.messageText = "无法打开 PhotoDock 控制台"
+        alert.informativeText = error.localizedDescription + "\n后台可能仍在启动，可以在“显示”菜单中重新载入。"
+        alert.beginSheetModal(for: window)
+    }
+
+    // target=_blank / window.open: local pages stay here, others go to the browser.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            if isConsole(url) { webView.load(navigationAction.request) } else { NSWorkspace.shared.open(url) }
+        }
+        return nil
+    }
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.canChooseFiles = true
+        panel.beginSheetModal(for: window) { response in completionHandler(response == .OK ? panel.urls : nil) }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor () -> Void) {
+        let alert = NSAlert(); alert.messageText = "PhotoDock"; alert.informativeText = message; alert.addButton(withTitle: "好")
+        alert.beginSheetModal(for: window) { _ in completionHandler() }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor (Bool) -> Void) {
+        let alert = NSAlert(); alert.messageText = "PhotoDock"; alert.informativeText = message
+        alert.addButton(withTitle: "好"); alert.addButton(withTitle: "取消")
+        alert.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor (String?) -> Void) {
+        let alert = NSAlert(); alert.messageText = "PhotoDock"; alert.informativeText = prompt
+        let field = NSTextField(string: defaultText ?? ""); field.frame = NSRect(x: 0, y: 0, width: 280, height: 24)
+        alert.accessoryView = field; alert.addButton(withTitle: "好"); alert.addButton(withTitle: "取消")
+        alert.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn ? field.stringValue : nil) }
+    }
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
+                  completionHandler: @escaping @MainActor (URL?) -> Void) {
+        let panel = NSSavePanel(); panel.nameFieldStringValue = suggestedFilename
+        panel.beginSheetModal(for: window) { result in
+            guard result == .OK, let url = panel.url else { completionHandler(nil); return }
+            try? FileManager.default.removeItem(at: url)  // the user confirmed replacing it in the save panel
+            completionHandler(url)
+        }
+    }
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        let alert = NSAlert(); alert.messageText = "下载未完成"; alert.informativeText = error.localizedDescription
+        alert.beginSheetModal(for: window)
+    }
+}
+
+// A thin strip above the page's toolbar that drags the window like a title bar.
+private final class WindowDragStrip: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 { window?.performZoom(nil) } else { window?.performDrag(with: event) }
+    }
 }
 
 @main private struct PhotoDockApplication {

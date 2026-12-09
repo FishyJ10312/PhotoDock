@@ -629,3 +629,10 @@ html.mac .jobs>*,html.mac .imports-tasks>*{border-radius:14px}
 html.mac .select-badge{border-radius:999px!important;min-width:22px;height:22px;background:var(--accent)!important;color:#fff!important;border:2px solid #fff!important;box-shadow:0 1px 3px rgba(0,0,0,.3);display:grid;place-items:center;font-weight:700;font-size:11px}
 html.mac .review-pane.review-active{box-shadow:0 0 0 2px var(--accent)}
 html.mac .review-panes{padding:2px 16px!important}
+
+/* Inside the PhotoDock app window: the traffic lights sit in the sidebar, the toolbar starts below the drag strip. */
+html.native-window.mac[data-design=b] .sidebar{inset:8px auto 8px 8px;padding-top:46px}
+html.native-window.mac[data-design=b] main{margin-left:240px}
+html.native-window.mac[data-design=b] .topbar{height:62px;padding-top:12px}
+html.native-window body{-webkit-user-select:none;user-select:none}
+html.native-window :is(input,textarea,[contenteditable],td,dd,.field-note,p,.photo-name,code,pre){-webkit-user-select:text;user-select:text}

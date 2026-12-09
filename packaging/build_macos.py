@@ -293,6 +293,7 @@ def build(args):
         'PhotoDockEdition': identity['edition'],
         'LSUIElement': True, 'LSMultipleInstancesProhibited': True,
         'LSMinimumSystemVersion': '14.0', 'NSHighResolutionCapable': True,
+        'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True},
         'NSLocalNetworkUsageDescription': '接收同一局域网内相机发送的照片和视频。',
         'NSHumanReadableCopyright': 'PhotoDock — local test build',
     }
@@ -301,7 +302,7 @@ def build(args):
     module_cache.mkdir(parents=True, exist_ok=True)
     run('xcrun', 'swiftc', '-O', '-parse-as-library', '-swift-version', '5', '-target', 'arm64-apple-macos14.0',
         '-module-cache-path', module_cache, '-file-prefix-map', str(ROOT)+'=PhotoDockSource',
-        '-framework', 'AppKit', '-framework', 'ServiceManagement', '-framework', 'CryptoKit',
+        '-framework', 'AppKit', '-framework', 'ServiceManagement', '-framework', 'CryptoKit', '-framework', 'WebKit',
         ROOT/'desktop/PhotoDockApp.swift', '-o', contents/'MacOS/PhotoDock')
     helpers = build_native_helpers(contents, module_cache)
     notices = resources/'Notices'
