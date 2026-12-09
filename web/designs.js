@@ -3,7 +3,7 @@
  'use strict';
  const root=document.documentElement;
  root.dataset.design='b';root.dataset.designPreview='false';
- root.classList.add('design-preview','workspace-live');
+ root.classList.add('design-preview','workspace-live','mac');
  const $=s=>document.querySelector(s);
  document.title='PhotoDock · 石墨暗房';
  const icons={inbox:'inbox',imports:'download',library:'images',studio:'sliders-horizontal',settings:'settings'};
