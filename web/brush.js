@@ -282,7 +282,7 @@
    this.viewport.classList.toggle('brush-panning',this.tool==='pan'||this.space||!!this.pan);this.canvas.setAttribute('aria-disabled',String(editingLocked||!ready));
    const pixels=this.image?Math.round(2*this.radius*Math.min(this.canvas.width,this.canvas.height)):null;this.nodes['size-label'].textContent=pixels?pixels+' px':Math.round(this.radius*2000)/10+'% 短边';
    const marked=this.draft.ids.filter(id=>this.draft.strokes(id).some(s=>s.mode==='add')).length;
-   this.nodes.summary.textContent=!this.draft.enabled?'主图涂选一次，追踪整组；可放大修正漏选。':busy?'正在追踪其他来源照片…':this.draft.confirmed?'已确认选区；可查看预览或导出。':tracked?'已追踪 '+this.draft.ids.length+' 张 · '+this.draft.reviewed.size+' 张标记已检查 · 修改尚未确认。':total.strokes?'已涂选 '+marked+' 张 · 可从主图自动追踪，或逐张涂选。':'先在主图涂选，再追踪并检查。';
+   this.nodes.summary.textContent=!this.draft.enabled?'在主图上涂选，自动追踪到其他照片。':busy?'正在追踪其他来源照片…':this.draft.confirmed?'已确认选区；可查看预览或导出。':tracked?'已追踪 '+this.draft.ids.length+' 张 · '+this.draft.reviewed.size+' 张标记已检查 · 修改尚未确认。':total.strokes?'已涂选 '+marked+' 张 · 可从主图自动追踪，或逐张涂选。':'先在主图涂选，再追踪并检查。';
    this.nodes.status.textContent=this.error||(this.loading?'正在加载照片与选区…':locked?'正在提交，选区暂时锁定。':busy?'正在追踪，完成后可修正各帧选区。':this.active?'松开鼠标结束本笔划。':this.draft.confirmed?'选区已确认。继续修改后需重新确认。':tracked?'请检查腿脚、轮架与阴影，红色区域将在合成中被排除。':'先涂选主图中的完整主体，停放车辆与流水留在选区外。');
   }
  }

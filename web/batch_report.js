@@ -145,7 +145,7 @@
  function open(detail,from){
   if(!detail||typeof detail!=='object')return;
   scope=Object.assign({},detail);manifest=null;manifestName='';verification=null;opener=from||doc.activeElement;global.clearTimeout(timer);
-  $('#batch-report-manifest-name').textContent='未载入：只能说明已收到的范围';$('#batch-report-manifest-clear').hidden=true;$('#batch-report-manifest').value='';
+  $('#batch-report-manifest-name').textContent='未载入清单';$('#batch-report-manifest-clear').hidden=true;$('#batch-report-manifest').value='';
   $('#batch-report-summary').replaceChildren();$('#batch-report-reconcile').replaceChildren();$('#batch-report-rows').replaceChildren();
   $('#batch-report-title').textContent='拍摄批次核对';$('#batch-report-generated').textContent='';paintVerification(null);
   if(!dialog.open)dialog.showModal();
@@ -158,7 +158,7 @@
  $('#batch-report-json').onclick=()=>download('json');
  $('#batch-report-verify').onclick=verify;
  $('#batch-report-manifest').onchange=event=>readManifest(event.target.files&&event.target.files[0]);
- $('#batch-report-manifest-clear').onclick=()=>{manifest=null;manifestName='';$('#batch-report-manifest').value='';$('#batch-report-manifest-name').textContent='未载入：只能说明已收到的范围';$('#batch-report-manifest-clear').hidden=true;load();};
+ $('#batch-report-manifest-clear').onclick=()=>{manifest=null;manifestName='';$('#batch-report-manifest').value='';$('#batch-report-manifest-name').textContent='未载入清单';$('#batch-report-manifest-clear').hidden=true;load();};
  dialog.addEventListener('close',()=>{++epoch;global.clearTimeout(timer);if(opener&&opener.isConnected&&typeof opener.focus==='function')opener.focus();});
  doc.addEventListener('photodock:report',event=>open(event.detail&&event.detail.scope,event.detail&&event.detail.opener));
  global.PhotoDockBatchReport={open};

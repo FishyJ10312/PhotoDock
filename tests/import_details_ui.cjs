@@ -55,7 +55,7 @@ const state=tasks=>({available:{card:{available:true},sony:{available:true}},des
  // Structure and labels separate a task ledger from current disk/card/NAS checks.
  assert.ok(html.indexOf('src="/import_details.js"')<html.indexOf('src="/imports.js"'));
  const dialogHTML=html.split('<dialog id="import-details-dialog"')[1].split('</dialog>')[0];
- for(const label of ['未完成','已完成','需处理','本次任务的导入记录','整张卡或 NAS','位置未再次校验','开始时未选中的文件'])assert.ok(dialogHTML.includes(label),label);
+ for(const label of ['未完成','已完成','需处理','只包含本次任务导入的文件'])assert.ok(dialogHTML.includes(label),label);
  assert.doesNotMatch(dialogHTML,/data-import-action|type="file"|<img|<video|CSV/);
  for(const bad of [-1,NaN,Infinity,'7',1.5,Number.MAX_SAFE_INTEGER+1])assert.equal(safeCount(bad),null);
  assert.equal(safeCount(0),0);assert.equal(safeCount(Number.MAX_SAFE_INTEGER),Number.MAX_SAFE_INTEGER);

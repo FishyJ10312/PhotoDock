@@ -29,7 +29,7 @@ function fixture(){
 }
 async function settle(request,value){request.resolve(value);for(let i=0;i<8;i++)await Promise.resolve();}
 (async()=>{
- const half=taskHTML(task());assert.match(area(half),/正在核对导入清单/);assert.match(area(half),/已核对 50,000 \/ 100,000 项 · 50%/);assert.match(preparationBar(half),/value="50"/);assert.match(preparationBar(half),/导入清单核对进度/);assert.match(overallBar(half),/value="0"/);assert.match(half,/0 已归档 · 0 已存在/);assert.match(area(half),/不代表照片或视频已完成导入/);assert.doesNotMatch(area(half),/KB|MB|GB| B\/s|ETA|剩余时间|正在复制/);
+ const half=taskHTML(task());assert.match(area(half),/正在核对导入清单/);assert.match(area(half),/已核对 50,000 \/ 100,000 项 · 50%/);assert.match(preparationBar(half),/value="50"/);assert.match(preparationBar(half),/导入清单核对进度/);assert.match(overallBar(half),/value="0"/);assert.match(half,/0 已归档 · 0 已存在/);assert.match(area(half),/清单核对进度。归档完成后更新数量/);assert.doesNotMatch(area(half),/KB|MB|GB| B\/s|ETA|剩余时间|正在复制/);
  for(const stage of ['entries','scope']){
   const zero=taskHTML(task({},prep(stage,0,100000)));assert.match(preparationBar(zero),/value="0"/);assert.match(area(zero),/已核对 0 \/ 100,000 项 · 0%/);
   const complete=taskHTML(task({},prep(stage,100000,100000)));assert.match(preparationBar(complete),/value="100"/);assert.match(overallBar(complete),/value="0"/);assert.match(complete,/0 已归档 · 0 已存在/,'A completed manifest stage is not a copied or archived file');

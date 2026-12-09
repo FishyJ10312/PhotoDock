@@ -45,8 +45,8 @@ async function settle(pending,index,value){pending[index].resolve(value);await P
  const {ui,pending,nodes}=fixture();assert.equal(nodes['#imports-media'].value,'all');ui.chooseCard('/Volumes/CARD');ui.scanId='scan-one';ui.renderState(state(result()));
  assert.equal(pending.length,0,'Ready state first-page preview must not trigger another camera scan or redundant page request');
  assert.equal(ui.selection.count,250);assert.match(nodes['#imports-page-label'].textContent,/第 1–100 个 \/ 共 250 个/);assert.equal(nodes['#imports-preview'].querySelectorAll('[data-import-index]').length,100);
- assert.match(nodes['#imports-start'].textContent,/250 个文件/);assert.match(nodes['#imports-watch-note'].textContent,/本次拍摄日期保持不变/);
- const originalCheckbox=checked(nodes,0);originalCheckbox.checked=false;originalCheckbox.onchange();assert.equal(ui.selection.count,249);assert.match(nodes['#imports-selection-count'].textContent,/已选 249 个 · 排除 1 个/);assert.match(nodes['#imports-watch-note'].textContent,/仅补齐选中的这批，不追加新拍文件/);
+ assert.match(nodes['#imports-start'].textContent,/250 个文件/);assert.match(nodes['#imports-watch-note'].textContent,/继续导入符合条件的新文件/);
+ const originalCheckbox=checked(nodes,0);originalCheckbox.checked=false;originalCheckbox.onchange();assert.equal(ui.selection.count,249);assert.match(nodes['#imports-selection-count'].textContent,/已选 249 个 · 排除 1 个/);assert.match(nodes['#imports-watch-note'].textContent,/只继续导入选中的文件/);
  ui.renderState(state(result()));assert.equal(ui.selection.count,249);assert.equal(checked(nodes,0),originalCheckbox,'State polling must preserve the current checkbox DOM and focus');
  const next=ui.loadPage(1);assert.deepEqual(pending[0].body,{scan_id:'scan-one',page:1,page_size:100});assert.equal(nodes['#imports-start'].disabled,true);await settle(pending,0,page(1));await next;assert.equal(ui.page,1);assert.equal(ui.selection.has(0),false);
  ui.selectNone();assert.equal(ui.selection.count,0);assert.equal(nodes['#imports-start'].disabled,true);ui.selectPage();assert.equal(ui.selection.count,100);assert.deepEqual(ui.selection.stats,{photos:50,videos:50,bytes:1000});

@@ -46,7 +46,7 @@ async function run(name){
   const fs=require('node:fs'),path=require('node:path'),css=fs.readFileSync(path.join(__dirname,'../web/brush.css'),'utf8'),html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
   const rules=selector=>css.split(selector+'{')[1].split('}')[0],z=selector=>Number(rules(selector).match(/z-index:(\d+)/)[1]);
   assert.ok(z('.brush-image-slot')<z('.brush-uncertainty'));assert.ok(z('.brush-uncertainty')<z('.brush-canvas'),'Amber hints must be below the actual selected red mask');assert.ok(z('.brush-canvas')<z('.brush-cursor'));
-  assert.match(html,/红色将移除/);assert.match(html,/琥珀未选中，补涂才会移除/);
+  assert.match(html,/红色将移除/);assert.match(html,/琥珀色为未选中/);
   const h=setup(),e=h.editor;await e.track();await e.pollTracking();h.loadAll();e.chooseFrame(ids[1]);h.loadAll();
   const hint=h.nodes['#brush-uncertainty'].children[0],images=h.images.length,base=e.baseImage;
   e.tool='add';h.paint(.45,.55);assert.equal(e.payload().frames[0].strokes[0].mode,'add');assert.equal(e.canvas.style.opacity,'.56');

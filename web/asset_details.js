@@ -59,7 +59,7 @@
     }
     this.$('#asset-detail-content').hidden=false;this.$('#asset-detail-copy').disabled=false;
     this.$('#asset-detail-reveal').disabled=!result.can_reveal;
-    this.status(result.can_reveal?'这里显示上次归档与核对记录，不代表磁盘当前在线。':'这里显示归档记录。此系统可复制路径，Finder 定位仅支持 macOS。');
+    this.status(result.can_reveal?'上次归档与核对的记录。':'归档记录');
    }catch(error){if(epoch===this.epoch&&this.dialog.open){this.status(error?.message||'无法读取文件记录',true);this.$('#asset-detail-retry').hidden=false;}}
   }
   async reveal(){
