@@ -15,6 +15,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = runpy.run_path(str(ROOT/'version.py'))['APP_VERSION']
@@ -296,6 +297,7 @@ def build(args):
         'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True},
         'NSLocalNetworkUsageDescription': '接收同一局域网内相机发送的照片和视频。',
         'NSHumanReadableCopyright': 'Photo Quay — local test build',
+        'CFBundleIconFile': 'AppIcon',
     }
     (contents/'Info.plist').write_bytes(plistlib.dumps(info))
     module_cache = ROOT/'packaging/cache/swift-module-cache'
@@ -303,7 +305,15 @@ def build(args):
     run('xcrun', 'swiftc', '-O', '-parse-as-library', '-swift-version', '5', '-target', 'arm64-apple-macos14.0',
         '-module-cache-path', module_cache, '-file-prefix-map', str(ROOT)+'=PhotoDockSource',
         '-framework', 'AppKit', '-framework', 'ServiceManagement', '-framework', 'CryptoKit', '-framework', 'WebKit',
-        ROOT/'desktop/PhotoDockApp.swift', '-o', contents/'MacOS/PhotoDock')
+        ROOT/'desktop/PhotoDockApp.swift', ROOT/'desktop/AppIcon.swift', '-o', contents/'MacOS/PhotoDock')
+    # App icon: rendered from the same Swift drawing, so no image files are kept in git.
+    with tempfile.TemporaryDirectory() as icon_tmp:
+        icon_tmp = Path(icon_tmp)
+        run('xcrun', 'swiftc', '-O', '-parse-as-library', '-swift-version', '5', '-target', 'arm64-apple-macos14.0',
+            '-module-cache-path', module_cache, ROOT/'desktop/AppIcon.swift', ROOT/'desktop/RenderAppIcon.swift',
+            '-o', icon_tmp/'render-icon')
+        run(icon_tmp/'render-icon', icon_tmp/'AppIcon.iconset')
+        run('iconutil', '-c', 'icns', icon_tmp/'AppIcon.iconset', '-o', resources/'AppIcon.icns')
     helpers = build_native_helpers(contents, module_cache)
     notices = resources/'Notices'
     notices.mkdir()
@@ -354,6 +364,7 @@ def build(args):
                     sdk_source_sha256=sdk_sources,
                     sdk_helper_rebuild=sdk_rebuild,
                     native_source_sha256=sha(ROOT/'desktop/PhotoDockApp.swift'),
+                    icon_source_sha256={p: sha(ROOT/'desktop'/p) for p in ('AppIcon.swift', 'RenderAppIcon.swift')},
                     runtime_asset=json.loads((ROOT/'packaging/python-runtime.json').read_text()),
                     dependencies=lock, dependency_profile=profile,
                     supplemental_vendor_notices=vendor,

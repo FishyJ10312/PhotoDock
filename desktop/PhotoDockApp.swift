@@ -724,23 +724,11 @@ private final class OutputLines {
         NSApp.setActivationPolicy(.regular)
         consoleWindow?.show()
     }
-    // Drawn at runtime so the Dock shows a real icon without a bundled .icns.
+    // Same drawing as the bundle icon (desktop/AppIcon.swift), set when the window opens.
     private static func dockIcon() -> NSImage {
         NSImage(size: NSSize(width: 512, height: 512), flipped: false) { rect in
-            let tile = rect.insetBy(dx: 50, dy: 50)
-            let path = NSBezierPath(roundedRect: tile, xRadius: 92, yRadius: 92)
-            NSGraphicsContext.saveGraphicsState()
-            let shadow = NSShadow(); shadow.shadowBlurRadius = 18; shadow.shadowOffset = NSSize(width: 0, height: -8)
-            shadow.shadowColor = NSColor.black.withAlphaComponent(0.3); shadow.set()
-            NSGradient(starting: NSColor(calibratedRed: 0.29, green: 0.62, blue: 1, alpha: 1),
-                       ending: NSColor(calibratedRed: 0.0, green: 0.36, blue: 0.86, alpha: 1))?.draw(in: path, angle: -90)
-            NSGraphicsContext.restoreGraphicsState()
-            let config = NSImage.SymbolConfiguration(pointSize: 230, weight: .medium)
-                .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
-            if let symbol = NSImage(systemSymbolName: "camera.aperture", accessibilityDescription: nil)?.withSymbolConfiguration(config) {
-                let size = symbol.size
-                symbol.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
-            }
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            AppIcon.draw(in: ctx, rect: rect.insetBy(dx: 50, dy: 50), shadow: true)
             return true
         }
     }
