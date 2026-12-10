@@ -148,6 +148,10 @@
     "LUCIDE-LICENSE.txt": {
       "url": "https://raw.githubusercontent.com/lucide-icons/lucide/c55aab36b553a7de50a0050e7042fd7b2d64664e/LICENSE",
       "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+    },
+    "FRAUNCES-OFL.txt": {
+      "url": "https://raw.githubusercontent.com/google/fonts/581699fcc0df7715a0f944e28b1a18d38e4aad62/ofl/fraunces/OFL.txt",
+      "sha256": "bdf4c22802eaf804f998195871c6b8938aac2ac14b2d78a8bd66a6f1eced833b"
     }
   },
   "lucide_commit": "c55aab36b553a7de50a0050e7042fd7b2d64664e"

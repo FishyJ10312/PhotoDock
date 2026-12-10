@@ -10,6 +10,7 @@ is a summary. The license texts themselves are in the folders linked here.
 |---|---|---|---|
 | Basecoat (`basecoat.js`, `select.js`) | `web/vendor/` | MIT | [BASECOAT-LICENSE.txt](web/vendor/BASECOAT-LICENSE.txt) |
 | Lucide icons (`lucide-*.svg`) | `web/vendor/` | ISC | [LUCIDE-LICENSE.txt](web/vendor/LUCIDE-LICENSE.txt) |
+| Fraunces typeface (the "PhotoQuay" wordmark in `web/index.html`, outlined to SVG paths; no font file is shipped) | `web/index.html` | OFL-1.1 | [FRAUNCES-OFL.txt](web/vendor/FRAUNCES-OFL.txt) |
 
 Pinned source URLs and SHA-256 values for these files are in
 [web/vendor/sources.json](web/vendor/sources.json).
