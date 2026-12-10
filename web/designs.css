@@ -636,7 +636,6 @@ html.native-window body{-webkit-user-select:none;user-select:none}
 html.native-window :is(input,textarea,[contenteditable],td,dd,.field-note,p,.photo-name,code,pre){-webkit-user-select:text;user-select:text}
 
 /* Native-app language: no hero copy, eyebrows or decorative chrome. */
-html.mac .brand{display:none!important}
 html.mac .sidebar-label{margin-top:4px!important}
 html.mac .heading{margin:20px 0 16px!important;align-items:center!important}
 html.mac .heading .eyebrow,html.mac .heading>div>p{display:none}
@@ -655,3 +654,11 @@ html.mac .route-step:last-of-type{border-bottom:0}
 html.mac .xmp-auto-panel{background:none!important;box-shadow:none!important;padding:0 2px!important;margin:-6px 0 10px!important;font-size:12px;color:var(--muted)}
 html.mac .library-search{font-size:0!important}
 html.mac .library-search input{font-size:13px!important;margin-top:0!important}
+
+/* Sidebar header: app mark and name under the traffic lights. */
+.brand-icon:has(.brand-mark){background:none!important;padding:0}
+html.mac .brand{display:flex!important;align-items:center;gap:8px;padding:0 8px;margin:0 0 16px;font-size:15px;font-weight:600;letter-spacing:-.2px;color:var(--ink);text-decoration:none}
+html.mac .brand-icon{width:26px!important;height:26px!important;border-radius:0!important;background:none!important;box-shadow:none!important;flex-shrink:0}
+html.mac .brand-mark{display:block;width:26px;height:26px;filter:drop-shadow(0 .5px 1px rgba(0,0,0,.25))}
+html.mac .brand small{display:none}
+html.native-window.mac[data-design=b] .sidebar{padding-top:44px}
