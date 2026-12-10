@@ -278,7 +278,7 @@ async function renewLocalSession(){
  if(!sessionRenewal)sessionRenewal=(async()=>{
   const response=await fetch('/',{cache:'no-store'});if(!response.ok)throw Error('本地服务尚未就绪，请稍后重试；本页编辑保留');
   const html=await response.text(),fresh=new DOMParser().parseFromString(html,'text/html').querySelector('meta[name="photodock-token"]')?.content;
-  if(!fresh||!/^[A-Za-z0-9_-]{32,}$/.test(fresh))throw Error('本地会话未能恢复，请重新打开 PhotoDock；本页编辑保留');
+  if(!fresh||!/^[A-Za-z0-9_-]{32,}$/.test(fresh))throw Error('本地会话未能恢复，请重新打开 Photo Quay；本页编辑保留');
   token=fresh;$('meta[name="photodock-token"]').content=fresh;
  })().finally(()=>{sessionRenewal=null;});
  return sessionRenewal;
@@ -587,7 +587,7 @@ function previewDraftFeedback(){
 // One readiness rule drives both buttons and the final submission check.
 function composeProblem(){
  if(!state||!serviceOnline)return '正在等待本地服务连接，请稍候。';
- if(pageVersion&&state.version!==pageVersion)return '本地服务版本 v'+state.version+' 与页面不一致，请重启 PhotoDock 后刷新页面。';
+ if(pageVersion&&state.version!==pageVersion)return '本地服务版本 v'+state.version+' 与页面不一致，请重启 Photo Quay 后刷新页面。';
  if(!state.imaging)return '图像处理依赖尚未安装，请先完成安装。';
  if(composeSubmitting)return '正在提交，请稍候。';
  if(composeSyncPending)return '正在确认处理任务状态，请稍候。';

@@ -125,7 +125,7 @@ class ReceiptDayReportTests(ReportFixture):
         self.assertEqual(data['schema'], batch_report.SCHEMA)
         self.assertEqual([c['key'] for c in data['columns']], batch_report.COLUMN_KEYS)
         self.assertTrue(mime.startswith('application/json'))
-        self.assertRegex(name, r'^PhotoDock-batch-report-received-\d{4}-\d{2}-\d{2}-[0-9T]+\.json$')
+        self.assertRegex(name, r'^PhotoQuay-batch-report-received-\d{4}-\d{2}-\d{2}-[0-9T]+\.json$')
 
     def test_upper_freezes_scope_while_receiving_continues(self):
         first = batch_report.build(self.lib, {'scope': 'receipt_day', 'day': self.day()})
@@ -378,7 +378,7 @@ class ReportHTTPTests(ReportFixture):
         self.assertEqual(summary['summary']['archived'], 1)
         self.assertNotIn('rows', summary)
         with self.post('/api/reports/export', {'scope': 'receipt_day', 'day': self.day(), 'format': 'csv'}) as response:
-            self.assertIn('attachment; filename="PhotoDock-batch-report-received-', response.headers['Content-Disposition'])
+            self.assertIn('attachment; filename="PhotoQuay-batch-report-received-', response.headers['Content-Disposition'])
             self.assertTrue(response.headers['Content-Type'].startswith('text/csv'))
             self.assertIn('HTTP.JPG', response.read().decode('utf-8-sig'))
         with self.assertRaises(urllib.error.HTTPError) as denied:

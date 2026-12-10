@@ -101,7 +101,7 @@
    const blob=await response.blob();
    const match=/filename="([^"]+)"/.exec(response.headers.get('Content-Disposition')||'');
    const url=global.URL.createObjectURL(blob),a=doc.createElement('a');
-   a.href=url;a.download=match?match[1]:'PhotoDock-batch-report.'+format;a.hidden=true;doc.body.append(a);a.click();a.remove();
+   a.href=url;a.download=match?match[1]:'PhotoQuay-batch-report.'+format;a.hidden=true;doc.body.append(a);a.click();a.remove();
    global.setTimeout(()=>global.URL.revokeObjectURL(url),30000);
    status('已下载 '+a.download+'。报告是记录与核验结果，不会改动任何文件。');
   }catch(error){status(error.message,true);}

@@ -57,7 +57,7 @@
    status.classList.toggle('imports-error',failed>0||!!this.connectionError);
    const retry=this.$('#xmp-auto-retry');retry.hidden=!this.failures.length;retry.disabled=this.retrying;retry.textContent='重试这 '+this.failures.length+' 个失败文件';
    const signature=JSON.stringify(this.failures);
-   if(signature!==this.lastFailures){this.lastFailures=signature;this.$('#xmp-auto-failures').innerHTML=this.failures.map(a=>`<li><b>${esc(a.name||a.asset_id)}</b><p>评级保留于 PhotoDock；XMP 未保存。${esc(a.message)}</p><button type="button" class="text-btn" data-xmp-auto-retry="${esc(a.asset_id)}">重试此文件</button></li>`).join('');}
+   if(signature!==this.lastFailures){this.lastFailures=signature;this.$('#xmp-auto-failures').innerHTML=this.failures.map(a=>`<li><b>${esc(a.name||a.asset_id)}</b><p>评级保留于 Photo Quay；XMP 未保存。${esc(a.message)}</p><button type="button" class="text-btn" data-xmp-auto-retry="${esc(a.asset_id)}">重试此文件</button></li>`).join('');}
    this.$('#xmp-auto-errors').hidden=!this.failures.length;
   }
   async retry(ids){

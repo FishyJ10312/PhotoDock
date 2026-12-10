@@ -207,14 +207,14 @@ private final class OutputLines {
     private var status: BackendStatus?
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
-    private let headline = NSMenuItem(title: "正在启动 PhotoDock…", action: nil, keyEquivalent: "")
+    private let headline = NSMenuItem(title: "正在启动 Photo Quay…", action: nil, keyEquivalent: "")
     private let detail = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let openItem = NSMenuItem(title: "打开 PhotoDock", action: #selector(openConsole), keyEquivalent: "o")
+    private let openItem = NSMenuItem(title: "打开 Photo Quay", action: #selector(openConsole), keyEquivalent: "o")
     private let retryItem = NSMenuItem(title: "重试启动", action: #selector(retry), keyEquivalent: "r")
     private let loginItem = NSMenuItem(title: "登录时启动", action: #selector(toggleLogin), keyEquivalent: "")
     private let chooseItem = NSMenuItem(title: "选择资料库…", action: #selector(selectLibrary), keyEquivalent: "")
     private let cancelQuitItem = NSMenuItem(title: "取消退出等待", action: #selector(cancelQuit), keyEquivalent: "")
-    private let quitItem = NSMenuItem(title: "退出 PhotoDock", action: #selector(requestQuit), keyEquivalent: "q")
+    private let quitItem = NSMenuItem(title: "退出 Photo Quay", action: #selector(requestQuit), keyEquivalent: "q")
     private var timer: Timer?
     private var isProbing = false
     private var starting = false
@@ -286,7 +286,7 @@ private final class OutputLines {
 
     private func setupMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "camera.aperture", accessibilityDescription: "PhotoDock 相机接收")
+        statusItem.button?.image = NSImage(systemSymbolName: "camera.aperture", accessibilityDescription: "Photo Quay 相机接收")
         statusItem.button?.image?.isTemplate = true
         statusItem.menu = menu; menu.delegate = self; menu.autoenablesItems = false
         headline.isEnabled = false; detail.isEnabled = false
@@ -308,8 +308,8 @@ private final class OutputLines {
 
     private func chooseLibrary() {
         let alert = NSAlert()
-        alert.messageText = "选择 PhotoDock 资料库"
-        alert.informativeText = "已经使用过 PhotoDock？请选择原来的 data 文件夹，保留原片目录、连接设置和任务。新建资料库使用独立位置，不会搬动旧照片或连接信息。"
+        alert.messageText = "选择 Photo Quay 资料库"
+        alert.informativeText = "已经使用过 Photo Quay？请选择原来的 data 文件夹，保留原片目录、连接设置和任务。新建资料库使用独立位置，不会搬动旧照片或连接信息。"
         alert.addButton(withTitle: "选择已有资料库…")
         alert.addButton(withTitle: "新建独立资料库")
         alert.addButton(withTitle: "稍后选择")
@@ -322,7 +322,7 @@ private final class OutputLines {
             panel.allowsMultipleSelection = false; panel.canCreateDirectories = false
             if panel.runModal() == .OK, let selected = panel.url {
                 let root = selected.standardizedFileURL.resolvingSymlinksInPath()
-                guard validExistingLibrary(root) else { showError("所选目录不是现有 PhotoDock 资料库；原文件未改变。", alert: true); return }
+                guard validExistingLibrary(root) else { showError("所选目录不是现有 Photo Quay 资料库；原文件未改变。", alert: true); return }
                 dataRoot = root
             }
         case .alertSecondButtonReturn:
@@ -330,7 +330,7 @@ private final class OutputLines {
                 .appendingPathComponent("PhotoDock/data", isDirectory: true).resolvingSymlinksInPath()
             if FileManager.default.fileExists(atPath: root.path), validExistingLibrary(root) {
                 let confirm = NSAlert()
-                confirm.messageText = "此处已有 PhotoDock 资料库"
+                confirm.messageText = "此处已有 Photo Quay 资料库"
                 confirm.informativeText = "将使用 Application Support 中已有的资料库，保留它的设置和文件。"
                 confirm.addButton(withTitle: "使用此资料库"); confirm.addButton(withTitle: "取消")
                 if confirm.runModal() != .alertFirstButtonReturn { return }
@@ -418,11 +418,11 @@ private final class OutputLines {
             watchRecoveredProcess(found)
             status = (object["status"] as? [String: Any]).flatMap(BackendStatus.init)
             errorText = ""; lastResponse = Date(); updateMenu()
-            log?.write("Reconnected to a matching PhotoDock desktop instance; no new backend started.")
+            log?.write("Reconnected to a matching Photo Quay desktop instance; no new backend started.")
             if options.openBrowser && !terminationPending { openConsole() }
         } else {
             ownership = .legacy; identity = nil; status = nil
-            showError("已有 PhotoDock 使用其他资料库或版本。可打开现有控制台；请正常退出原入口后重试。")
+            showError("已有 Photo Quay 使用其他资料库或版本。可打开现有控制台；请正常退出原入口后重试。")
         }
     }
 
@@ -431,11 +431,11 @@ private final class OutputLines {
             guard let self = self else { return }
             guard response?.statusCode == 200, let data = data,
                   String(decoding: data, as: UTF8.self).contains("name=\"photodock-token\"") else {
-                self.showError("本地端口已由其他服务占用。请为 PhotoDock 选择其他端口或自行检查该服务；没有结束任何进程。")
+                self.showError("本地端口已由其他服务占用。请为 Photo Quay 选择其他端口或自行检查该服务；没有结束任何进程。")
                 return
             }
             self.ownership = .legacy; self.identity = nil; self.status = nil
-            self.errorText = "已有 PhotoDock 正在运行，由原来的入口管理。"
+            self.errorText = "已有 Photo Quay 正在运行，由原来的入口管理。"
             self.updateMenu()
             if self.options.openBrowser { self.openConsole() }
         }
@@ -445,7 +445,7 @@ private final class OutputLines {
         guard let root = dataRoot, process == nil, !starting, !terminationPending else { return }
         guard FileManager.default.isExecutableFile(atPath: options.python.path),
               FileManager.default.fileExists(atPath: options.backend.path) else {
-            showError("应用运行组件不完整，请重新安装 PhotoDock。日志中可查看本机信息。")
+            showError("应用运行组件不完整，请重新安装 Photo Quay。日志中可查看本机信息。")
             log?.write("Missing bundled Python or backend; no system Python or pip fallback attempted.")
             return
         }
@@ -480,7 +480,7 @@ private final class OutputLines {
         ownership = .child; starting = true; startDate = Date(); status = nil; identity = nil
         errorText = ""; stopRequested = false
         do { try child.run(); log?.write("Bundled backend started pid=\(child.processIdentifier). No camera discovery requested.") }
-        catch { cleanupProcess(); showError("无法启动 PhotoDock：\(error.localizedDescription)") }
+        catch { cleanupProcess(); showError("无法启动 Photo Quay：\(error.localizedDescription)") }
         updateMenu()
     }
 
@@ -680,7 +680,7 @@ private final class OutputLines {
             state = errorText
             detail.title = ownership == .legacy ? "由现有入口管理；菜单栏不会结束它" : "打开日志查看详情，或点击重试"
         } else if starting || isProbing {
-            state = "正在启动 PhotoDock…"; detail.title = "网页关闭后，后台仍会继续运行"
+            state = "正在启动 Photo Quay…"; detail.title = "网页关闭后，后台仍会继续运行"
         } else if let status = status {
             state = status.phase != "running" ? "后台正在收尾…" : status.receiving ? "无线接收已开启" : "无线接收已暂停"
             detail.title = status.storageAttention ? "存储需要处理，请打开控制台" : "连接 \(status.clients) · 传输 \(status.transfers) · 合成 \(status.compositions) · 导入 \(status.imports)"
@@ -695,7 +695,7 @@ private final class OutputLines {
         cancelQuitItem.isHidden = !terminationPending || stopRequested
         quitItem.isEnabled = !terminationPending
         statusItem.button?.toolTip = state
-        statusItem.button?.image = NSImage(systemSymbolName: errorText.isEmpty ? "camera.aperture" : "exclamationmark.circle", accessibilityDescription: "PhotoDock：" + state)
+        statusItem.button?.image = NSImage(systemSymbolName: errorText.isEmpty ? "camera.aperture" : "exclamationmark.circle", accessibilityDescription: "Photo Quay：" + state)
         statusItem.button?.image?.isTemplate = true
         switch SMAppService.mainApp.status {
         case .enabled: loginItem.state = .on; loginItem.title = "登录时启动"
@@ -711,7 +711,7 @@ private final class OutputLines {
     private func showError(_ text: String, alert: Bool = false) {
         errorText = text; log?.write("Error: " + text); updateMenu()
         if alert {
-            let dialog = NSAlert(); dialog.messageText = "PhotoDock"; dialog.informativeText = text
+            let dialog = NSAlert(); dialog.messageText = "Photo Quay"; dialog.informativeText = text
             dialog.addButton(withTitle: "好"); NSApp.activate(ignoringOtherApps: true); dialog.runModal()
         }
     }
@@ -756,14 +756,14 @@ private final class OutputLines {
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
             entry.keyEquivalentModifierMask = modifiers; entry.target = target; return entry
         }
-        submenu("PhotoDock", [
-            item("关于 PhotoDock", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+        submenu("Photo Quay", [
+            item("关于 Photo Quay", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
             .separator(),
-            item("隐藏 PhotoDock", #selector(NSApplication.hide(_:)), "h"),
+            item("隐藏 Photo Quay", #selector(NSApplication.hide(_:)), "h"),
             item("隐藏其他", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("全部显示", #selector(NSApplication.unhideAllApplications(_:)), ""),
             .separator(),
-            item("退出 PhotoDock", #selector(requestQuit), "q", target: self),
+            item("退出 Photo Quay", #selector(requestQuit), "q", target: self),
         ])
         submenu("编辑", [
             item("撤销", Selector(("undo:")), "z"),
@@ -857,7 +857,7 @@ private final class OutputLines {
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
         super.init()
-        window.title = "PhotoDock"
+        window.title = "Photo Quay"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -922,7 +922,7 @@ private final class OutputLines {
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { showLoadError(error) }
     private func showLoadError(_ error: Error) {
         if (error as NSError).code == NSURLErrorCancelled { return }
-        let alert = NSAlert(); alert.messageText = "无法打开 PhotoDock 控制台"
+        let alert = NSAlert(); alert.messageText = "无法打开 Photo Quay 控制台"
         alert.informativeText = error.localizedDescription + "\n后台可能仍在启动，可以在“显示”菜单中重新载入。"
         alert.beginSheetModal(for: window)
     }
@@ -945,18 +945,18 @@ private final class OutputLines {
     }
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor () -> Void) {
-        let alert = NSAlert(); alert.messageText = "PhotoDock"; alert.informativeText = message; alert.addButton(withTitle: "好")
+        let alert = NSAlert(); alert.messageText = "Photo Quay"; alert.informativeText = message; alert.addButton(withTitle: "好")
         alert.beginSheetModal(for: window) { _ in completionHandler() }
     }
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor (Bool) -> Void) {
-        let alert = NSAlert(); alert.messageText = "PhotoDock"; alert.informativeText = message
+        let alert = NSAlert(); alert.messageText = "Photo Quay"; alert.informativeText = message
         alert.addButton(withTitle: "好"); alert.addButton(withTitle: "取消")
         alert.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
     }
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor (String?) -> Void) {
-        let alert = NSAlert(); alert.messageText = "PhotoDock"; alert.informativeText = prompt
+        let alert = NSAlert(); alert.messageText = "Photo Quay"; alert.informativeText = prompt
         let field = NSTextField(string: defaultText ?? ""); field.frame = NSRect(x: 0, y: 0, width: 280, height: 24)
         alert.accessoryView = field; alert.addButton(withTitle: "好"); alert.addButton(withTitle: "取消")
         alert.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn ? field.stringValue : nil) }
@@ -1008,7 +1008,7 @@ private final class WindowDragStrip: NSView {
             app.delegate = delegate
             withExtendedLifetime(delegate) { app.run() }
         } catch {
-            FileHandle.standardError.write(Data(("PhotoDock：\(error.localizedDescription)\n").utf8)); exit(2)
+            FileHandle.standardError.write(Data(("Photo Quay：\(error.localizedDescription)\n").utf8)); exit(2)
         }
     }
 }

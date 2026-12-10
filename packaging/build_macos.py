@@ -210,7 +210,7 @@ def build(args):
                      'libavutil', 'libswresample', 'libswscale', 'libx264', 'libx265')
         if any(p.name.lower().startswith(forbidden) for p in runtime.rglob('*')):
             raise ValueError('Unexpected FFmpeg/codec payload in no-FFmpeg runtime')
-    app = output/'PhotoDock.app'
+    app = output/'Photo Quay.app'
     contents = app/'Contents'
     resources = contents/'Resources'
     backend = resources/'backend'
@@ -286,7 +286,7 @@ def build(args):
         if not (backend/'sdk/build/photodock_sony_readonly').is_file():
             raise ValueError('Requested private SDK helper was not found')
     info = {
-        'CFBundleName': 'PhotoDock', 'CFBundleDisplayName': 'PhotoDock',
+        'CFBundleName': 'Photo Quay', 'CFBundleDisplayName': 'Photo Quay',
         'CFBundleIdentifier': 'com.photodock.desktop', 'CFBundleExecutable': 'PhotoDock',
         'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': VERSION,
         'CFBundleVersion': identity['build_number'], 'PhotoDockBackendVersion': VERSION,
@@ -295,7 +295,7 @@ def build(args):
         'LSMinimumSystemVersion': '14.0', 'NSHighResolutionCapable': True,
         'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True},
         'NSLocalNetworkUsageDescription': '接收同一局域网内相机发送的照片和视频。',
-        'NSHumanReadableCopyright': 'PhotoDock — local test build',
+        'NSHumanReadableCopyright': 'Photo Quay — local test build',
     }
     (contents/'Info.plist').write_bytes(plistlib.dumps(info))
     module_cache = ROOT/'packaging/cache/swift-module-cache'
@@ -319,7 +319,7 @@ def build(args):
         shutil.copy2(ROOT/'packaging/opencv-build.json', notices/'opencv-build-recipe.json')
     shutil.copy2(ROOT/'packaging/python-runtime.json', notices/'python-runtime-origin.json')
     (notices/'NOTICE.txt').write_text(
-        'PhotoDock '+VERSION+' (build '+identity['build_number']+', '+identity['edition']+') — PRIVATE LOCAL TEST BUILD\n\n'
+        'Photo Quay '+VERSION+' (build '+identity['build_number']+', '+identity['edition']+') — PRIVATE LOCAL TEST BUILD\n\n'
         'This bundle includes CPython python-build-standalone, NumPy, Pillow, '
         'OpenCV, rawpy/LibRaw, pyftpdlib, pyasyncore and pyasynchat. Their license '
         'texts are retained in runtime/lib/python3.12/LICENSE.txt and the installed '

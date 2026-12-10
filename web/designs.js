@@ -5,7 +5,7 @@
  root.dataset.design='b';root.dataset.designPreview='false';
  root.classList.add('design-preview','workspace-live','mac');
  const $=s=>document.querySelector(s);
- document.title='PhotoDock';
+ document.title='Photo Quay';
  const icons={inbox:'inbox',imports:'download',library:'images',studio:'sliders-horizontal',settings:'settings'};
  const svg=name=>'<svg class="pd-icon" aria-hidden="true"><use href="/ui-icons.svg#'+name+'"></use></svg>';
  for(const button of document.querySelectorAll('[data-view]')){const old=button.querySelector('svg');if(old)old.outerHTML=svg(icons[button.dataset.view]);}

@@ -104,7 +104,7 @@
    try{const saved=await this.api('/api/review/rating',{id:a.id,rating,revision:a.rating_revision||0});
     for(const s of Object.values(this.sides))if(s.asset?.id===a.id)s.asset={...s.asset,...saved};
     this.rows=this.rows.map(row=>row.id===a.id?{...row,...saved}:row);this.options.onRating?.(saved);
-    if(this.root.open)this.status('「'+a.name+'」'+(rating?'已标记 '+rating+' 星':'已清除星级')+(a.kind==='raw'?' · RAW 旁车自动保存，状态见下方提示':' · 星级保存在 PhotoDock'));
+    if(this.root.open)this.status('「'+a.name+'」'+(rating?'已标记 '+rating+' 星':'已清除星级')+(a.kind==='raw'?' · RAW 旁车自动保存，状态见下方提示':' · 星级保存在 Photo Quay'));
    }catch(e){if(this.root.open)this.status(e.message||'星级未保存，请重试',true);}
    finally{this.ratingPending.delete(a.id);this.controls();}
   }
@@ -116,7 +116,7 @@
     for(const s of Object.values(this.sides))if(s.asset?.id===a.id)s.asset={...s.asset,...saved};
     this.rows=this.rows.map(row=>row.id===a.id?{...row,...saved}:row);this.options.onFlag?.(saved);
     const names={pick:'已选中',reject:'已拒绝','':'已取消旗标'},labels={red:'红色',yellow:'黄色',green:'绿色',blue:'蓝色',purple:'紫色'};
-    if(this.root.open)this.status('「'+a.name+'」'+('flag' in change?names[saved.flag]:saved.label?'已标'+labels[saved.label]+'色标':'已清除色标')+' · 旗标与色标保存在 PhotoDock，不写入 XMP');
+    if(this.root.open)this.status('「'+a.name+'」'+('flag' in change?names[saved.flag]:saved.label?'已标'+labels[saved.label]+'色标':'已清除色标')+' · 旗标与色标保存在 Photo Quay，不写入 XMP');
    }catch(e){if(this.root.open)this.status(e.message||'标记未保存，请重试',true);}
    finally{this.ratingPending.delete(a.id);this.controls();}
   }
