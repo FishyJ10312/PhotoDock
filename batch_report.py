@@ -113,7 +113,7 @@ COLUMNS = [
 ]
 COLUMN_KEYS = [key for key, _ in COLUMNS]
 
-EVIDENCE = ('本报告列出 PhotoDock 数据库中的记录：归档、NAS 与 XMP 状态是记录时的核对结果，'
+EVIDENCE = ('本报告列出 Photo Quay 数据库中的记录：归档、NAS 与 XMP 状态是记录时的核对结果，'
             '不代表导出此刻磁盘或 NAS 在线。只有“重新核验”一列是本次实际读取原片得到的结果。')
 
 

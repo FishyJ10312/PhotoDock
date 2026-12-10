@@ -55,7 +55,7 @@ def space_problem(destination, data_root, entries):
     largest = max((entry['bytes'] for entry in entries), default=0)
     staging = _free_bytes(data_root)
     if staging is not None and staging < largest + STAGING_MARGIN:
-        return (f'PhotoDock 数据目录剩余 {_size_text(staging)}，不足以暂存本次最大的文件（{_size_text(largest)}）。'
+        return (f'Photo Quay 数据目录剩余 {_size_text(staging)}，不足以暂存本次最大的文件（{_size_text(largest)}）。'
                 '请释放启动磁盘空间后再导入。')
     return ''
 

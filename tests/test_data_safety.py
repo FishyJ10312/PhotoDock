@@ -93,7 +93,7 @@ class DatabaseBackupTests(unittest.TestCase):
         lib = self.open(); lib.db.execute('PRAGMA user_version=9'); lib.db.commit(); lib.close()
         lib = self.open()
         self.assertEqual(lib.db.execute('PRAGMA user_version').fetchone()[0], 9)
-        self.assertTrue(lib.rows("SELECT * FROM events WHERE message LIKE '%更新的 PhotoDock%'"))
+        self.assertTrue(lib.rows("SELECT * FROM events WHERE message LIKE '%更新的 Photo Quay%'"))
 
     def test_pruning_keeps_limits_and_never_touches_other_files(self):
         lib = self.open()
