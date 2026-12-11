@@ -38,6 +38,94 @@ func centre(_ region: VNFaceLandmarkRegion2D?, box: CGRect) -> [Double]? {
     return [Double(box.minX) + x * Double(box.width), 1 - (Double(box.minY) + y * Double(box.height))]
 }
 
+// Vision looks at a downscaled copy of the whole frame, so in a large group
+// shot (A7-class 7008 px wide, faces ~80-150 px) it found 12 of ~70 faces.
+// After the whole-frame pass, overlapping tiles are analysed at their own
+// resolution and faces not already found are added. Whole-frame faces keep
+// the calibrated values; a tile face is kept only when it lies inside the
+// tile's interior, and the overlap is wider than any face in such a frame.
+let TILE_MIN_EDGE = 2400.0   // tile only frames larger than this
+let TILE_TARGET = 1800.0     // approximate tile edge in pixels
+let TILE_OVERLAP = 0.3       // fraction of a tile shared with its neighbour
+
+func overlap(_ a: CGRect, _ b: CGRect) -> CGFloat {
+    let i = a.intersection(b)
+    if i.isNull { return 0 }
+    let u = a.width * a.height + b.width * b.height - i.width * i.height
+    return u > 0 ? i.width * i.height / u : 0
+}
+
+// Analyse one region of interest (Vision coordinates: normalised, bottom-left origin).
+func analyseRegion(_ image: CGImage, orientation: CGImagePropertyOrientation, size: CGSize,
+                   roi: CGRect) throws -> [(box: CGRect, item: [String: Any])] {
+    let rectangles = VNDetectFaceRectanglesRequest()
+    if #available(macOS 12.0, *) { rectangles.revision = VNDetectFaceRectanglesRequestRevision3 }
+    let landmarks = VNDetectFaceLandmarksRequest()
+    let quality = VNDetectFaceCaptureQualityRequest()
+    landmarks.regionOfInterest = roi
+    rectangles.regionOfInterest = roi
+    let handler = VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:])
+    // Separate handlers: in one handler the landmarks request reuses the
+    // revision-3 face boxes, which shifts the calibrated eye openness.
+    try handler.perform([landmarks])
+    try VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:]).perform([rectangles])
+    if let faces = landmarks.results, !faces.isEmpty {
+        quality.regionOfInterest = roi
+        quality.inputFaceObservations = faces
+        try handler.perform([quality])
+    }
+    let scored = quality.results ?? []
+    let poses = rectangles.results ?? []
+    var found: [(box: CGRect, item: [String: Any])] = []
+    for face in landmarks.results ?? [] {
+        // With a region of interest, Vision still reports boxes in
+        // whole-frame coordinates (checked on a 7008 px A7M5 frame).
+        let box = face.boundingBox, local = box
+        var item: [String: Any] = [
+            "box": [Double(box.minX), 1 - Double(box.maxY), Double(box.width), Double(box.height)],
+            "confidence": Double(face.confidence),
+        ]
+        let pose = poses.max(by: { overlap($0.boundingBox, local) < overlap($1.boundingBox, local) })
+        let posed = (pose != nil && overlap(pose!.boundingBox, local) > 0.5) ? pose! : face
+        if let yaw = posed.yaw ?? face.yaw { item["yaw"] = yaw.doubleValue }
+        if let roll = posed.roll ?? face.roll { item["roll"] = roll.doubleValue }
+        if #available(macOS 12.0, *), let pitch = posed.pitch ?? face.pitch { item["pitch"] = pitch.doubleValue }
+        // The quality request does not keep the landmarks order; pair by box.
+        if let rated = scored.max(by: { overlap($0.boundingBox, local) < overlap($1.boundingBox, local) }),
+           overlap(rated.boundingBox, local) > 0.5, let q = rated.faceCaptureQuality { item["quality"] = Double(q) }
+        if let marks = face.landmarks {
+            if let left = eyeOpenness(marks.leftEye, box: box, size: size) { item["left_eye"] = left }
+            if let right = eyeOpenness(marks.rightEye, box: box, size: size) { item["right_eye"] = right }
+            if let c = centre(marks.leftEye, box: box) { item["left_eye_centre"] = c }
+            if let c = centre(marks.rightEye, box: box) { item["right_eye_centre"] = c }
+        }
+        found.append((box, item))
+    }
+    return found
+}
+
+func tiles(_ size: CGSize) -> [CGRect] {
+    guard max(size.width, size.height) > TILE_MIN_EDGE else { return [] }
+    func spans(_ length: Double) -> [(Double, Double)] {
+        let n = max(1, Int(ceil((length / TILE_TARGET - TILE_OVERLAP) / (1 - TILE_OVERLAP))))
+        let edge = min(1.0, 1.0 / (Double(n) - Double(n - 1) * TILE_OVERLAP))
+        let step = n > 1 ? (1 - edge) / Double(n - 1) : 0
+        return (0..<n).map { (Double($0) * step, edge) }
+    }
+    var result: [CGRect] = []
+    for (y, h) in spans(Double(size.height)) {
+        for (x, w) in spans(Double(size.width)) { result.append(CGRect(x: x, y: y, width: w, height: h)) }
+    }
+    return result.count > 1 ? result : []
+}
+
+// A tile face counts only away from the tile's cut edges (an edge of the frame is fine).
+func interior(_ box: CGRect, of tile: CGRect) -> Bool {
+    let mx = tile.width * 0.02, my = tile.height * 0.02
+    return (tile.minX <= 0 || box.minX >= tile.minX + mx) && (tile.maxX >= 1 || box.maxX <= tile.maxX - mx)
+        && (tile.minY <= 0 || box.minY >= tile.minY + my) && (tile.maxY >= 1 || box.maxY <= tile.maxY - my)
+}
+
 var results: [[String: Any]] = []
 for path in images {
     let url = URL(fileURLWithPath: path)
@@ -57,55 +145,21 @@ for path in images {
     // face-rectangles request, revision 3 (macOS 12+): continuous yaw/roll
     // and pitch, which the landmarks request leaves empty or coarse. Faces are
     // paired by box overlap.
-    let rectangles = VNDetectFaceRectanglesRequest()
-    if #available(macOS 12.0, *) { rectangles.revision = VNDetectFaceRectanglesRequestRevision3 }
-    let landmarks = VNDetectFaceLandmarksRequest()
-    let quality = VNDetectFaceCaptureQualityRequest()
-    let handler = VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:])
+    var found: [(box: CGRect, item: [String: Any])]
     do {
-        // Separate handlers: in one handler the landmarks request reuses the
-        // revision-3 face boxes, which shifts the calibrated eye openness.
-        try handler.perform([landmarks])
-        try VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:]).perform([rectangles])
-        if let faces = landmarks.results, !faces.isEmpty {
-            quality.inputFaceObservations = faces
-            try handler.perform([quality])
+        found = try analyseRegion(image, orientation: orientation, size: size, roi: CGRect(x: 0, y: 0, width: 1, height: 1))
+        for tile in tiles(size) {
+            for face in try analyseRegion(image, orientation: orientation, size: size, roi: tile)
+            where interior(face.box, of: tile) && !found.contains(where: { overlap($0.box, face.box) > 0.3 }) {
+                var item = face.item
+                item["tiled"] = true
+                found.append((face.box, item))
+            }
         }
     } catch {
         results.append(["path": path, "error": "系统人脸分析失败：\(error.localizedDescription)"])
         continue
     }
-    let scored = quality.results ?? []
-    let poses = rectangles.results ?? []
-    func overlap(_ a: CGRect, _ b: CGRect) -> CGFloat {
-        let i = a.intersection(b)
-        if i.isNull { return 0 }
-        let u = a.width * a.height + b.width * b.height - i.width * i.height
-        return u > 0 ? i.width * i.height / u : 0
-    }
-    var faces: [[String: Any]] = []
-    for face in landmarks.results ?? [] {
-        let box = face.boundingBox
-        var item: [String: Any] = [
-            "box": [Double(box.minX), 1 - Double(box.maxY), Double(box.width), Double(box.height)],
-            "confidence": Double(face.confidence),
-        ]
-        let pose = poses.max(by: { overlap($0.boundingBox, box) < overlap($1.boundingBox, box) })
-        let posed = (pose != nil && overlap(pose!.boundingBox, box) > 0.5) ? pose! : face
-        if let yaw = posed.yaw ?? face.yaw { item["yaw"] = yaw.doubleValue }
-        if let roll = posed.roll ?? face.roll { item["roll"] = roll.doubleValue }
-        if #available(macOS 12.0, *), let pitch = posed.pitch ?? face.pitch { item["pitch"] = pitch.doubleValue }
-        // The quality request does not keep the landmarks order; pair by box.
-        if let rated = scored.max(by: { overlap($0.boundingBox, box) < overlap($1.boundingBox, box) }),
-           overlap(rated.boundingBox, box) > 0.5, let q = rated.faceCaptureQuality { item["quality"] = Double(q) }
-        if let marks = face.landmarks {
-            if let left = eyeOpenness(marks.leftEye, box: box, size: size) { item["left_eye"] = left }
-            if let right = eyeOpenness(marks.rightEye, box: box, size: size) { item["right_eye"] = right }
-            if let c = centre(marks.leftEye, box: box) { item["left_eye_centre"] = c }
-            if let c = centre(marks.rightEye, box: box) { item["right_eye_centre"] = c }
-        }
-        faces.append(item)
-    }
-    results.append(["path": path, "width": Int(size.width), "height": Int(size.height), "faces": faces])
+    results.append(["path": path, "width": Int(size.width), "height": Int(size.height), "faces": found.map { $0.item }])
 }
 finish(["images": results])
