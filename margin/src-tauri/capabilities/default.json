@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Local photo import, save dialogs and opening exported results",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-set-size", "core:window:allow-set-position", "dialog:allow-open", "dialog:allow-save"]
+}

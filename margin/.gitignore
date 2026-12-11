@@ -1,0 +1,25 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+.DS_Store
+*.log
+tests/generated/
+.native/
+deliverables/
+src-tauri/tauri.windows.generated.json
+
+
+# Local photo fixture and model credentials never belong in Git.
+/tests/apple-generated.heic
+.env
+.env.*
+!.env.example
+
+# Local screenshots from interface acceptance.
+/tests/ui-*.png
+
+# Local Python caches and acceptance artifacts.
+__pycache__/
+.pytest_cache/
+/outputs/
