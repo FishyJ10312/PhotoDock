@@ -1,5 +1,7 @@
 # Margin 0.11.4
 
+> Margin 已并入 [Photo Quay](../README.zh-CN.md)（本仓库），代码在 `margin/` 目录，保留了原来的提交记录，自有代码采用仓库根目录的 Apache License 2.0。目前它仍作为独立应用构建；检查与测试由仓库根目录的 `.github/workflows/margin-check.yml` 运行（`bash scripts/build-macos.sh --check-only`）。`margin/.github/` 里的旧发布流程在这里不会运行，v0.11.4 安装包仍以 [FishyJ10312/margin](https://github.com/FishyJ10312/margin) 的发布为准。AI 配框、ChatGPT 登录和 Agent 连接为可选功能，默认关闭；开启后才会把缩略图发给你选的模型。
+
 Margin 是本机照片边框与水印工具。源码仓库：[FishyJ10312/margin](https://github.com/FishyJ10312/margin)。
 
 ## Download / 下载安装

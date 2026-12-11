@@ -1,0 +1,46 @@
+name: Margin checks
+
+on:
+  pull_request:
+    paths: ['margin/**', '.github/workflows/margin-check.yml']
+  push:
+    branches: [main]
+    paths: ['margin/**', '.github/workflows/margin-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: margin-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_BUILD_JOBS: "2"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  MARGIN_NATIVE_JOBS: "2"
+
+jobs:
+  macos:
+    name: Margin type check, front-end build and Rust tests (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: margin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check host tools
+        run: |
+          set -euo pipefail
+          rustup default stable
+          command -v cmake
+          command -v pkg-config
+      - name: Build native libraries, type-check, build and test
+        run: bash scripts/build-macos.sh --check-only

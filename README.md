@@ -6,8 +6,10 @@ verifies and archives the originals, keeps a second copy on a NAS, lets you
 browse and rate pictures with Lightroom Classic XMP kept in sync, and builds
 multi-frame composites such as computational long exposures.
 
-Everything runs on your own Mac. PhotoDock does not upload photos or use them
-for training.
+Everything runs on your own Mac. PhotoDock does not upload photos by default
+and does not use them for training. The included Margin frame tool has
+optional AI framing, which is off by default; only when you turn it on does it
+send thumbnails of the photos you frame to the model you choose.
 
 [中文说明](README.zh-CN.md)
 
@@ -37,6 +39,9 @@ for training.
   TIFF output), manual brush and rectangle masks, and group-photo rescue that
   finds closed eyes with Apple Vision and swaps in a better face per person.
   Inputs can be JPEG, PNG, TIFF, HEIF or Sony ARW.
+- **Framing (Margin, being merged).** Add borders, film frames and Chinese
+  watermarks, then batch-export copies; originals are untouched. Margin now
+  lives under `margin/` with its full history and still builds as its own app.
 
 ## Feature status
 
@@ -116,6 +121,10 @@ a build that can be shared.
 - `research/`: research tools kept out of the runtime
 - `docs/handoff/`: frozen baseline hashes and source-export records
 - `site/`: the public showcase page, deployed to GitHub Pages
+- `margin/`: Margin, the photo frame and watermark tool (Svelte + Tauri/Rust),
+  brought in with its full history. It still builds as its own app for
+  Apple Silicon and Intel Macs and Windows; see [margin/README.md](margin/README.md).
+  It is being folded into Photo Quay as a framing workspace in later steps.
 
 Engineering history and agent handoff notes are in
 [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) and [CHANGELOG.md](CHANGELOG.md). Most of
@@ -135,6 +144,7 @@ only on a network you trust.
 
 ## License
 
-PhotoDock's own code is licensed under the [Apache License 2.0](LICENSE).
+PhotoDock's own code, including Margin's own code under `margin/`, is licensed
+under the [Apache License 2.0](LICENSE).
 Third-party components keep their own licenses; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

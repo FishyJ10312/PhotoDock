@@ -25,6 +25,11 @@ export DYLD_FALLBACK_LIBRARY_PATH="$prefix_dir/lib:${DYLD_FALLBACK_LIBRARY_PATH:
 npm ci
 npm run check
 cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+if [ "${1:-}" = "--check-only" ]; then
+  # Used by the Photo Quay repository's CI: checks and tests only, no package.
+  npm run build
+  exit 0
+fi
 target_triple="$(rustc -vV | awk '/^host:/{print $2}')"
 cargo metadata --manifest-path src-tauri/Cargo.toml --locked --format-version 1 --filter-platform "$target_triple" > "$native_dir/cargo-metadata.json"
 python3 scripts/collect-notices.py "$native_dir/cargo-metadata.json"

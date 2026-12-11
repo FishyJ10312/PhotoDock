@@ -2,7 +2,7 @@
 
 PhotoDock 是一个本地优先的摄影工作台，运行在 Apple Silicon 的 macOS 上。它能通过局域网无线接收相机照片、导入存储卡、校验并归档原片、在 NAS 上保留第二份副本、浏览和打星（同步写入 Lightroom Classic XMP），还能把多张照片合成为计算长曝光等效果。
 
-所有处理都在你自己的 Mac 上完成。PhotoDock 不上传照片，也不拿照片做训练。
+所有处理都在你自己的 Mac 上完成。PhotoDock 默认不上传照片，也不拿照片做训练。随附的 Margin 装帧工具有可选的 AI 配框，默认关闭；只有你开启后，才会把要装帧照片的缩略图发给你选的模型。
 
 [English](README.md)
 
@@ -16,6 +16,7 @@ PhotoDock 是一个本地优先的摄影工作台，运行在 Apple Silicon 的 
 - **选片**：图库网格、100% 放大、快捷键翻片、双图对比、星级、旗标和色标。星级写入 Lightroom Classic 的 XMP，不改 RAW，也不动已有调色。
 - **拍摄批次核对报告**：按拍摄批次导出 CSV，列出哪些已归档、哪些已有校验过的第二份、哪些还要处理。
 - **计算暗房**：手持或三脚架连拍合成长曝光（自动对齐、曝光和白平衡匹配、原尺寸 16 位 TIFF 输出），画笔和矩形选区，合照救片（用 Apple Vision 找出闭眼，逐人换上睁眼的脸）。输入支持 JPEG、PNG、TIFF、HEIF 和 Sony ARW。
+- **装帧（Margin，合并中）**：给照片加边框、胶片框和中文水印后批量另存，原图不动。Margin 已带着完整提交记录并入 `margin/` 目录，目前仍作为独立应用构建（Apple Silicon 和 Intel Mac、Windows），之后会做成 Photo Quay 里的装帧页。
 
 ## 功能现状
 
@@ -62,4 +63,4 @@ pd_data=$(mktemp -d)
 
 ## 许可证
 
-PhotoDock 自有代码采用 [Apache License 2.0](LICENSE)。第三方组件保留各自的许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+PhotoDock 自有代码（包括 `margin/` 下 Margin 的自有代码）采用 [Apache License 2.0](LICENSE)。第三方组件保留各自的许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
