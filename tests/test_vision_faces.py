@@ -52,6 +52,27 @@ class PlanTests(unittest.TestCase):
   similar=dict(face(.3,.3),yaw=-.73,pitch=.05);frontal=dict(face(.3,.3,quality=.9),yaw=.0,pitch=.0)
   p=vf.plan([{'faces':[main]},{'faces':[frontal]},{'faces':[similar]}])[0]
   self.assertEqual(p['usable_frames'],[2]);self.assertEqual(p['recommended_frame'],2)
+ def test_burst_drift_is_removed_before_matching(self):
+  # 2026-12-11 A7M5 group burst: a later frame sat 2.3% lower, more than half a back-row face.
+  row=lambda dy,closed=None:[dict(face(.1+.15*i,.3+dy),**({'left_eye':.05,'right_eye':.05} if i==closed else {})) for i in range(5)]
+  p=vf.plan([{'faces':row(0,closed=2)},{'faces':row(.06)}])
+  self.assertEqual([x['frames'] for x in p],[[0,1]]*5);self.assertEqual(p[2]['recommended_frame'],1)
+ def test_blink_is_judged_against_the_same_persons_eyes(self):
+  # Smiling, narrow eyes (.12) in every frame are this person's open eyes; a drop to .05 is a blink.
+  narrow=lambda v,q=.5:face(.3,.3,left=v,right=v,quality=q)
+  p=vf.plan([{'faces':[narrow(.12)]},{'faces':[narrow(.13)]},{'faces':[narrow(.05)]}])[0]
+  self.assertEqual(p['status'],'ok');self.assertEqual(p['eye_baseline'],.12)
+  p=vf.plan([{'faces':[narrow(.05)]},{'faces':[narrow(.12,.3)]},{'faces':[narrow(.13,.6)]}])[0]
+  self.assertEqual(p['status'],'replace');self.assertEqual(p['recommended_frame'],2)
+ def test_region_stays_off_a_neighbours_face(self):
+  # A face standing just above and behind (2026-12-11 burst) must not be pasted half from another frame.
+  front=face(.5,.4);behind=face(.48,.24)
+  p=vf.plan([{'faces':[front,behind]},{'faces':[front,behind]}])
+  r=[x for x in p if x['box']==front['box']][0]['region']
+  self.assertFalse(vf._hits(r,behind['box']));self.assertGreater(r[1],.24+.12*.8)
+  self.assertLessEqual(r[0],.5);self.assertGreaterEqual(r[2],.6)
+  alone=vf.plan([{'faces':[face(.5,.4)]},{'faces':[face(.5,.4)]}])[0]
+  self.assertEqual(alone['region'],vf.face_region([.5,.4,.1,.12],1,1))
  def test_face_region_stays_inside_frame(self):
   r=vf.face_region([.0,.0,.2,.2],100,100);self.assertEqual(r[:2],[0.,0.]);self.assertTrue(all(0<=v<=1 for v in r))
 

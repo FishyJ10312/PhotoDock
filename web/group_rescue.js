@@ -86,10 +86,11 @@
   }
   count(){return this.choices.size+this.manual.length;}
   // Payload for /api/compose, or null for the legacy single-rectangle workflow.
+  // The server's region keeps clear of neighbouring faces; older results have none.
   replacements(ids){
    if(!this.ids||!this.matches(ids)||!this.count())return null;
    const out=[];
-   for(const p of this.people)if(this.choices.has(p.person))out.push({roi:faceRegion(p.box),source:this.choices.get(p.person),person:p.person});
+   for(const p of this.people)if(this.choices.has(p.person))out.push({roi:(Array.isArray(p.region)&&p.region.length===4?p.region:faceRegion(p.box)).slice(),source:this.choices.get(p.person),person:p.person});
    for(const m of this.manual)out.push({roi:m.roi.slice(),source:m.source});
    return out;
   }

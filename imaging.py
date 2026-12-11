@@ -355,7 +355,7 @@ class Composer:
             # subpixel erasing may otherwise hide the last selected fine line.
             from brush_mask import rasterize_frame
             source_w, source_h = dimensions[0]
-            scale = min(1., (1400 if preview else 4000 if output_format != 'tiff16' else max(source_w, source_h)) / max(source_w, source_h))
+            scale = min(1., ((4000 if mode == 'portrait' else 1400) if preview else 4000 if output_format != 'tiff16' else max(source_w, source_h)) / max(source_w, source_h))
             brush_shape = (max(1, round(source_h*scale)), max(1, round(source_w*scale)))
             if not any(rasterize_frame(brush, aid, brush_shape,
                     base=self.tracker.mask(tracking_record, aid, brush_shape) if tracking_record else None).any()
@@ -420,7 +420,10 @@ class Composer:
                     expected_manifest_sha256=params['brush_tracking_manifest_sha256'])
             ids = params['ids']
             high_depth = params['format'] == 'tiff16' and not params['preview']
-            max_side = 1400 if params['preview'] else None if high_depth else 4000
+            # Group rescue previews are judged by eyes at 100%, so they use the
+            # export size; the replaced regions are small and cheap to process.
+            preview_side = 4000 if params['mode'] == 'portrait' else 1400
+            max_side = preview_side if params['preview'] else None if high_depth else 4000
             def load(index):
                 self.control.checkpoint(jid,'preparing')
                 asset = self.lib.asset(ids[index])
