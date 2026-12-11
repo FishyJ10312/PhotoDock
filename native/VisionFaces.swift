@@ -1,9 +1,12 @@
 import Foundation
+import CoreImage
 import ImageIO
 import Vision
 
 // On-demand, read-only face analysis with the system Vision framework.
-// Input: one JSON argument {"images": [absolute paths]}. Output: one JSON line.
+// Input: one JSON argument {"images": [absolute paths], "thumbs": optional bool}.
+// Output: one JSON line. With "thumbs", each face also carries a small JPEG of
+// the face (base64) so the photographer can compare eyes across frames.
 // No model files are shipped; nothing is written to disk.
 func finish(_ value: [String: Any], code: Int32 = 0) -> Never {
     let data = try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
@@ -126,6 +129,29 @@ func interior(_ box: CGRect, of tile: CGRect) -> Bool {
         && (tile.minY <= 0 || box.minY >= tile.minY + my) && (tile.maxY >= 1 || box.maxY <= tile.maxY - my)
 }
 
+let wantThumbs = (request["thumbs"] as? Bool) ?? false
+let THUMB_EDGE = 160.0
+let thumbContext = CIContext(options: [.cacheIntermediates: false])
+
+// Face plus forehead and chin, from the oriented frame (Vision and Core Image
+// both use a bottom-left origin), scaled to THUMB_EDGE pixels high.
+func thumbnail(_ oriented: CIImage, box: CGRect, size: CGSize) -> String? {
+    let w = box.width * size.width, h = box.height * size.height
+    let side = max(w, h) * 1.5
+    let rect = CGRect(x: box.midX * size.width - side / 2, y: box.midY * size.height - side / 2,
+                      width: side, height: side).intersection(oriented.extent)
+    guard !rect.isNull, rect.width > 4, rect.height > 4 else { return nil }
+    let scale = min(1.0, THUMB_EDGE / rect.height)
+    let image = oriented.cropped(to: rect)
+        .transformed(by: CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
+        .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let data = thumbContext.jpegRepresentation(of: image, colorSpace: space,
+              options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.75])
+    else { return nil }
+    return "data:image/jpeg;base64," + data.base64EncodedString()
+}
+
 var results: [[String: Any]] = []
 for path in images {
     let url = URL(fileURLWithPath: path)
@@ -159,6 +185,12 @@ for path in images {
     } catch {
         results.append(["path": path, "error": "系统人脸分析失败：\(error.localizedDescription)"])
         continue
+    }
+    if wantThumbs {
+        let oriented = CIImage(cgImage: image).oriented(orientation)
+        for i in found.indices {
+            if let thumb = thumbnail(oriented, box: found[i].box, size: size) { found[i].item["thumb"] = thumb }
+        }
     }
     results.append(["path": path, "width": Int(size.width), "height": Int(size.height), "faces": found.map { $0.item }])
 }

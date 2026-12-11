@@ -63,6 +63,15 @@
    this.buttons={reference:root.querySelector('#compare-show-reference'),result:root.querySelector('#compare-show-result'),fit:root.querySelector('#compare-fit'),native:root.querySelector('#compare-zoom')};
    this.buttons.reference.onclick=()=>this.show('reference');this.buttons.result.onclick=()=>this.show('result');
    this.buttons.fit.onclick=()=>this.zoom('fit');this.buttons.native.onclick=()=>this.zoom('100');
+   // Double-click: 100% at that point, again to fit.
+   this.viewport.ondblclick=event=>{
+    if(!this.width)return;
+    if(this.mode==='100'){this.zoom('fit');return;}
+    const rect=this.surface.getBoundingClientRect(),px=(event.clientX-rect.left)/this.scale,py=(event.clientY-rect.top)/this.scale;
+    this.mode='100';this.resetInspection();this.resize();
+    const aw=Math.max(1,this.viewport.clientWidth-32),ah=Math.max(1,this.viewport.clientHeight-32);
+    this.viewport.scrollLeft=Math.max(0,px*this.scale-aw/2);this.viewport.scrollTop=Math.max(0,py*this.scale-ah/2);
+   };
    root.querySelector('#compare-close').onclick=()=>root.close();
    root.addEventListener('close',()=>this.clear());
    root.addEventListener('keydown',event=>{
@@ -90,7 +99,7 @@
    for(const button of Object.values(this.buttons))button.disabled=true;
    if(!this.root.open)this.root.showModal();
    this.result.src='/export/'+encodeURIComponent(job.id)+'?file=display';
-   if(job.can_compare)this.reference.src=this.result.src+'?file=reference';else this.reference.removeAttribute('src');
+   if(job.can_compare)this.reference.src='/export/'+encodeURIComponent(job.id)+'?file=reference';else this.reference.removeAttribute('src');
    try{
     await Promise.all([this.result.decode(),...(job.can_compare?[this.reference.decode()]:[])]);
     if(epoch!==this.epoch||!this.root.open)return;
@@ -260,6 +269,8 @@
 const $ = (s) => document.querySelector(s);
 let token = $('meta[name="photodock-token"]').content;
 let sessionRenewal=null;
+// faceFocus: person being looked at in the face board, outlined on the main photo.
+let faceFocus = null; const faceBoardOpen = new Set();
 let state = null, pageVersion = (typeof document!=='undefined'&&document.querySelector?.('meta[name="photodock-version"]')?.content)||null, libraryBrowser = null, recentAssets = [], view = 'inbox', selected = [], roi = null, canvasImage = null, dragStart = null, dragPointerId = null, canvasLoadEpoch = 0, canvasMainId = null, canvasLoadingId = null, canvasLoadError = false, serviceOnline = false, composeSubmitting = false, composeSyncPending = false, lastPreviewRequest = null, selectedNames = new Map(), brushEditor = null, brushWasEnabled = false, reviewViewer = null, draftManager = null, reviewFromLibrary = false, reviewRatingsChanged = false, batchRatings = null, autoXmp = null;
 const LABEL_NAMES={red:'红',yellow:'黄',green:'绿',blue:'蓝',purple:'紫'};
 let lastAssets = '', lastJobs = '', credentials = null, toastTimer;
@@ -456,7 +467,13 @@ function renderJobList(jobs,container,empty='先生成预览，确认选区后�
   (target&&!target.disabled?target:row?.querySelector('h4'))?.focus({preventScroll:true});
  }
 }
-function renderJobs(){renderJobList(state.jobs,$('#jobs'));}
+// A preview or export started here opens in the viewer as soon as it is ready.
+let awaitedJob=null;
+function renderJobs(){
+ renderJobList(state.jobs,$('#jobs'));
+ const job=awaitedJob&&state.jobs.find(j=>j.id===awaitedJob);
+ if(job&&job.status!=='queued'&&job.status!=='running'&&job.status!=='cancelling'){awaitedJob=null;if(job.status==='done'&&view==='studio')comparison.open({...job,draftNotice:job.preview?previewDraftNotice(job):''});}
+}
 async function refresh(){try{const r=await fetch('/api/state');if(!r.ok)throw Error('本地服务不可用');const nextState=await r.json();if(!state&&nextState.people_model===false)$('#people-check').checked=false;state=nextState;recentAssets=state.assets;renderRecentBatches();if(libraryBrowser){state.assets=libraryBrowser.merge(recentAssets);libraryBrowser.observeTotal(state.counts.total);}serviceOnline=true;syncConnection();$('#receive-dot').classList.toggle('live',state.running);$('#receive-label').textContent=state.running?'接收服务运行中':'接收服务未开启';$('#receiver-title').textContent=state.running?(state.clients?'相机已连接':'等待相机连接'):'无线接收已关闭';$('#receiver-description').innerHTML=state.running?'相机和电脑需在同一网络。':'开启后，在相机中设置 FTP，照片会自动传到这里。';$('#receiver-toggle').innerHTML=state.running?'暂停接收 <span>Ⅱ</span>':'开启无线接收';$('#client-status').textContent=state.clients?`${state.clients} 个相机连接`:'尚无相机连接';$('#nav-count').textContent=state.counts.total;$('#count-total').textContent=state.counts.total;$('#count-size').textContent=bytes(state.counts.bytes);$('#count-backup').textContent=state.config.nas?(state.counts.backed_up||0):'—';$('#backup-caption').textContent=state.config.nas?`原片已校验 · XMP ${(state.xmp_backups?.done||0)+(state.xmp_backups?.versioned||0)} 份${state.xmp_backups?.versioned?` · ${state.xmp_backups.versioned} 另存版本`:''}`:'尚未设置副本目录';$('#count-pending').textContent=state.pending_count;$('#path-label').textContent=state.config.library;$('#path-label').title=state.config.library;$('#path-label').classList.add('route-path');$('#nas-label').textContent=state.config.nas||'连接已挂载的共享文件夹';$('#nas-label').title=state.config.nas||'';$('#nas-label').classList.toggle('route-path',!!state.config.nas);$('#nas-tag').textContent=state.config.nas?'已设置':'未设置';$('#events').innerHTML=state.events.length?state.events.slice(0,6).map(e=>`<div class="event ${esc(e.level)}"><time>${esc(e.at.slice(11))}</time><span>${esc(e.message)}</span></div>`).join(''):'<div class="event"><span class="subtle">尚无活动。开启接收或导入照片后，这里会记录实际结果。</span></div>';const ah=JSON.stringify(state.assets);if(ah!==lastAssets){lastAssets=ah;renderAssets();}const jh=JSON.stringify(state.jobs);if(jh!==lastJobs){lastJobs=jh;renderJobs();}updateComposeControls();if(state.config.nas&&!state.config.nas_identity){$('#nas-tag').textContent='需确认目录';$('#backup-caption').textContent='请核对 NAS 目录并保存设置';}if(state.storage_error){$('#receive-dot').classList.remove('live');$('#receive-label').textContent='收件存储故障，已拒绝新上传';$('#receiver-title').textContent='收件已暂停：存储不可写';$('#receiver-description').textContent='已收到的文件保留。释放空间后点击重试。'+state.storage_error;}}catch(e){serviceOnline=false;updateComposeControls();$('#receive-label').textContent='与本地服务断开';$('#receive-dot').classList.remove('live');}}
 $('#receiver-toggle').onclick=guarded(async()=>{const btn=$('#receiver-toggle');btn.disabled=true;try{await api('/api/receiver',{start:!state.running});await refresh();}finally{btn.disabled=false;}});
 $('#retry-btn').onclick=guarded(async()=>{await api('/api/retry');toast('已安排重试，离线目录恢复后会继续处理');await refresh();});
@@ -672,9 +689,11 @@ function drawCanvas(){updateComposeControls();if(!canvasReady())return;const c=$
 function drawFaceOverlay(x,c){
  const groupRescue=globalThis.PhotoDockGroupRescue?.plan;
  if($('input[name="mode"]:checked')?.value!=='portrait'||!groupRescue?.matches(selected))return;
- const colours={replace:'#ffcc33',no_open_source:'#ff6655',ok:'#88dd77',unknown:'#bbbbbb'};
+ const colours={replace:'#ff6655',no_open_source:'#ff6655',uncertain:'#ffcc33',ok:'#88dd77',unknown:'#bbbbbb'};
  x.lineWidth=Math.max(2,c.width/400);x.font=Math.round(Math.max(14,c.width/50))+'px sans-serif';
  for(const p of groupRescue.people){const [bx,by,bw,bh]=p.box;x.strokeStyle=x.fillStyle=colours[p.status]||'#bbbbbb';x.strokeRect(bx*c.width,by*c.height,bw*c.width,bh*c.height);x.fillText(String(p.person+1),bx*c.width,Math.max(14,by*c.height-4));}
+ const focused=groupRescue.people.find(p=>p.person===faceFocus);
+ if(focused){const [bx,by,bw,bh]=focused.box,pad=Math.max(bw,bh)*.6;x.lineWidth=Math.max(3,c.width/250);x.strokeStyle='#ffffff';x.strokeRect((bx-pad)*c.width,(by-pad)*c.height,(bw+2*pad)*c.width,(bh+2*pad)*c.height);}
  x.setLineDash([6,4]);x.strokeStyle='#ffffff';
  for(const r of groupRescue.replacements(selected)||[])x.strokeRect(r.roi[0]*c.width,r.roi[1]*c.height,(r.roi[2]-r.roi[0])*c.width,(r.roi[3]-r.roi[1])*c.height);
  x.setLineDash([]);
@@ -690,21 +709,50 @@ function updateFaceRescueControls(){
  if(source?.options&&source.options.length!==Math.max(0,selected.length-1)){const keep=source.value;source.innerHTML=selected.slice(1).map((id,i)=>`<option value="${i+1}">来源：第 ${i+2} 张</option>`).join('');if([...source.options].some(o=>o.value===keep))source.value=keep;}
  const add=$('#face-add-roi');if(add)add.disabled=composeSubmitting||selected.length<2||selected.length>10||!roi||!canvasReady();
 }
+// Face crops arrive as base64 JPEG; the page policy allows blob: images, not data:.
+let faceThumbs={people:null,urls:new Map()};
+function faceThumbUrl(people,data){
+ if(typeof data!=='string'||!data.startsWith('data:image/jpeg;base64,'))return '';
+ if(faceThumbs.people!==people){for(const url of faceThumbs.urls.values())URL.revokeObjectURL(url);faceThumbs={people,urls:new Map()};}
+ let url=faceThumbs.urls.get(data);
+ if(!url){const bin=atob(data.slice(23)),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));faceThumbs.urls.set(data,url);}
+ return url;
+}
 function renderFaceRescue(){
  const groupRescue=globalThis.PhotoDockGroupRescue?.plan;
  if(!groupRescue)return;
  updateFaceRescueControls();
- const list=$('#face-results');if(!list)return;
- const active=groupRescue?.matches(selected);
- const statusText={replace:'闭眼，已推荐替换',no_open_source:'闭眼，其他照片中没有清楚睁眼且正对镜头的',ok:'睁眼',uncertain:'可能眯眼或半闭，请放大确认',unknown:'无法判断眼睛'};
- const rows=active?groupRescue.people.map(p=>{const chosen=groupRescue.choices.get(p.person)||0;
-  const options=['<option value="0">保留主图</option>',...p.frames.filter(f=>f>0).map(f=>`<option value="${f}"${f===chosen?' selected':''}>换成第 ${f+1} 张${f===p.recommended_frame?'（推荐）':f===p.suggested_frame?'（可选）':''}</option>`)].join('');
-  return `<li class="face-row face-${esc(p.status)}"><span>第 ${p.person+1} 人 · ${esc(statusText[p.status]||'')}</span><select data-face-person="${p.person}" aria-label="第 ${p.person+1} 人的来源照片">${options}</select></li>`;}):[];
- if(active)groupRescue.manual.forEach((m,i)=>rows.push(`<li class="face-row"><span>手动区域 ${i+1} · 第 ${m.source+1} 张</span><button type="button" class="text-btn" data-face-remove="${i}">移除</button></li>`));
+ const list=$('#face-results'),board=$('#face-board');if(!list)return;
+ const active=groupRescue?.matches(selected),portrait=$('input[name="mode"]:checked')?.value==='portrait';
+ const manual=active?groupRescue.manual.map((m,i)=>`<li class="face-row"><span>手动区域 ${i+1} · 第 ${m.source+1} 张</span><button type="button" class="text-btn" data-face-remove="${i}">移除</button></li>`):[];
  const summary=active?groupRescue.summary():'';
- list.innerHTML=(summary?`<p class="field-note">${esc(summary)}</p>`:'')+(rows.length?`<ul class="face-list">${rows.join('')}</ul>`:'');
- for(const s of list.querySelectorAll('[data-face-person]'))s.onchange=()=>{groupRescue.choose(Number(s.dataset.facePerson),Number(s.value));drawCanvas();};
+ list.innerHTML=(summary?`<p class="field-note">${esc(summary)}</p>`:'')+(manual.length?`<ul class="face-list">${manual.join('')}</ul>`:'');
  for(const b of list.querySelectorAll('[data-face-remove]'))b.onclick=()=>{groupRescue.removeManual(Number(b.dataset.faceRemove));renderFaceRescue();drawCanvas();};
+ if(!board)return;
+ const people=active&&portrait?groupRescue.people:[];
+ board.hidden=!people.length;if(!people.length){board.innerHTML='';return;}
+ const groups=[
+  {key:'closed',title:'闭眼',test:p=>p.status==='replace'||p.status==='no_open_source',open:true},
+  {key:'unsure',title:'可能眯眼',test:p=>p.status==='uncertain'||p.status==='unknown',open:true},
+  {key:'open',title:'睁眼',test:p=>p.status==='ok',open:false}];
+ const thumb=(p,frame)=>faceThumbUrl(groupRescue.people,p.thumbs?.[String(frame)]);
+ const img=(src,alt)=>src?`<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`:`<span class="face-missing">无图</span>`;
+ const card=p=>{
+  const chosen=groupRescue.choices.get(p.person)||0,expanded=faceBoardOpen.has(p.person)||p.status!=='ok';
+  const states=new Map((p.candidates||[]).map(c=>[c.frame,c]));
+  const options=[`<button type="button" class="face-pick${chosen?'':' chosen'}" data-face="${p.person}" data-frame="0" aria-pressed="${!chosen}">${img(thumb(p,0),'第 '+(p.person+1)+' 人 · 主图')}<span>原图</span></button>`,
+   ...p.frames.filter(f=>f>0).map(f=>{const c=states.get(f),bad=c&&!c.usable;
+    return `<button type="button" class="face-pick${f===chosen?' chosen':''}${bad?' dim':''}" data-face="${p.person}" data-frame="${f}" aria-pressed="${f===chosen}">${img(thumb(p,f),'第 '+(p.person+1)+' 人 · 第 '+(f+1)+' 张')}<span>第 ${f+1} 张${f===p.recommended_frame?' · 推荐':''}</span></button>`;})];
+  return `<div class="face-card${faceFocus===p.person?' focus':''}" data-face-card="${p.person}"><button type="button" class="face-name" data-face-focus="${p.person}">第 ${p.person+1} 人</button>${expanded?`<div class="face-picks">${options.join('')}</div>`:`<button type="button" class="face-pick solo" data-face-expand="${p.person}">${img(thumb(p,0),'第 '+(p.person+1)+' 人')}</button>`}</div>`;
+ };
+ board.innerHTML=groups.map(g=>{const ps=people.filter(g.test);if(!ps.length)return '';
+  const body=`<div class="face-cards${g.key==='open'?' compact':''}">${ps.map(card).join('')}</div>`;
+  return g.open?`<section class="face-group face-group-${g.key}"><h4>${g.title} <span>${ps.length}</span></h4>${body}</section>`:
+   `<details class="face-group face-group-${g.key}"${board.dataset.openShown?' open':''}><summary>${g.title} <span>${ps.length}</span></summary>${body}</details>`;}).join('');
+ const shown=board.querySelector('details');if(shown)shown.ontoggle=()=>{if(shown.open)board.dataset.openShown='1';else delete board.dataset.openShown;};
+ for(const b of board.querySelectorAll('[data-frame]'))b.onclick=()=>{groupRescue.choose(Number(b.dataset.face),Number(b.dataset.frame));faceFocus=Number(b.dataset.face);renderFaceRescue();drawCanvas();updateComposeControls();};
+ for(const b of board.querySelectorAll('[data-face-expand]'))b.onclick=()=>{const n=Number(b.dataset.faceExpand);faceBoardOpen.add(n);faceFocus=n;renderFaceRescue();drawCanvas();};
+ for(const b of board.querySelectorAll('[data-face-focus]'))b.onclick=()=>{const n=Number(b.dataset.faceFocus);faceFocus=faceFocus===n?null:n;renderFaceRescue();drawCanvas();};
 }
 function point(e){const r=$('#roi-canvas').getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))];}
 $('#roi-canvas').onpointerdown=e=>{if(!canvasEditable())return;stopCanvasDrag();dragStart=point(e);dragPointerId=e.pointerId;$('#roi-canvas').setPointerCapture(e.pointerId);};
@@ -721,6 +769,7 @@ async function compose(preview){
  try{
   const reply=await api('/api/compose',params);
   if(preview&&typeof reply?.id==='string')lastPreviewRequest={id:reply.id,key:draftKey};
+  if(typeof reply?.id==='string')awaitedJob=reply.id;
   toast(preview?'预览开始，完成后可对比主图':'成片开始，完成后可下载图像与参数');
  }finally{
   composeSubmitting=false;composeSyncPending=true;updateComposeControls();

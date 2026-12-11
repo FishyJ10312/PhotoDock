@@ -163,12 +163,17 @@ class AnalyseAssetsTests(unittest.TestCase):
         lib = mock.Mock()
         lib.asset.side_effect = lambda aid: {'id': aid, 'path': '/x/%s.jpg' % aid}
         open_eye = {'box': [.1, .1, .2, .2], 'left_eye': .3, 'right_eye': .32, 'quality': .6}
-        closed = dict(open_eye, left_eye=.05, right_eye=.06)
+        closed = dict(open_eye, left_eye=.05, right_eye=.06, thumb='data:image/jpeg;base64,AA')
         images = [{'width': 10, 'height': 10, 'faces': [closed, dict(open_eye, box=[.6, .1, .2, .2])]},
-                  {'width': 10, 'height': 10, 'faces': [open_eye]}]
+                  {'width': 10, 'height': 10, 'faces': [dict(open_eye, thumb='data:image/jpeg;base64,BB')]}]
         with mock.patch.object(vision_faces, 'analyse', return_value=images) as run:
             result = vision_faces.analyse_assets(lib, ['a', 'b'])
-        run.assert_called_once_with(['/x/a.jpg', '/x/b.jpg'])
+        run.assert_called_once_with(['/x/a.jpg', '/x/b.jpg'], thumbs=True)
+        # Face crops come once, per person and frame, not again in the image list.
+        self.assertEqual(result['people'][0]['thumbs'], {'0': 'data:image/jpeg;base64,AA', '1': 'data:image/jpeg;base64,BB'})
+        self.assertEqual(result['people'][0]['candidates'], [{'frame': 1, 'eye_state': 'open', 'usable': True}])
+        self.assertNotIn('_faces', result['people'][0])
+        self.assertFalse(any('thumb' in f for i in result['images'] for f in i['faces']))
         self.assertEqual(result['summary'], {'faces': 2, 'closed': 1, 'replaceable': 1, 'uncertain': 0, 'no_open_source': 0})
         self.assertEqual(result['people'][0]['recommended_frame'], 1)
         self.assertEqual(result['images'][0]['faces'][0]['eye_state'], 'closed')

@@ -50,14 +50,17 @@ def available():
     return helper_path().is_file()
 
 
-def analyse(paths, runner=subprocess.run):
-    """Return the helper's per-image results for these original paths (read only)."""
+def analyse(paths, runner=subprocess.run, thumbs=False):
+    """Return the helper's per-image results for these original paths (read only).
+
+    ``thumbs``: each face also carries a small base64 JPEG of the face.
+    """
     helper = helper_path()
     if not helper.is_file():
         raise ValueError('这个版本没有系统人脸分析组件，请继续用矩形框选手动替换')
     paths = [str(Path(p)) for p in paths]
     try:
-        result = runner([str(helper), json.dumps({'images': paths})],
+        result = runner([str(helper), json.dumps({'images': paths, **({'thumbs': True} if thumbs else {})})],
                         capture_output=True, text=True, timeout=TIMEOUT + TIMEOUT_PER_IMAGE * len(paths))
     except subprocess.TimeoutExpired as error:
         raise ValueError('系统人脸分析超时，请减少照片数量后重试') from error
@@ -240,6 +243,9 @@ def plan(images, min_iou=.3):
         others = [f['box'] for f in ordered if f is not face]
         people.append({'person': person, 'box': face['box'], 'region': person_region(face['box'], others), 'main_eyes_closed': None if state is None else state == 'closed',
                        'eye_state': state, 'eye_baseline': None if baseline is None else round(baseline, 3),
+                       'candidates': [{'frame': c['frame'], 'eye_state': c['face']['eye_state'],
+                                       'usable': c['face']['usable_source']} for c in candidates],
+                       '_faces': {0: face, **{c['frame']: c['face'] for c in candidates}},
                        'frames': [0] + [c['frame'] for c in candidates],
                        'usable_frames': [c['frame'] for c in usable],
                        'recommended_frame': recommend, 'suggested_frame': suggest, 'status': status})
@@ -288,13 +294,19 @@ def analyse_assets(lib, ids):
         if not asset:
             raise ValueError('部分照片不在照片库中，请重新选择')
         paths.append(asset['path'])
-    images = analyse(paths)
+    images = analyse(paths, thumbs=True)
     for image in images:
         if image.get('error'):
             raise ValueError('无法分析 %s：%s' % (Path(image.get('path', '')).name, image['error']))
     people = plan(images)
+    # Face crops travel once, with the person they show, keyed by frame.
+    for person in people:
+        faces = person.pop('_faces', {})
+        person['thumbs'] = {str(frame): face['thumb'] for frame, face in faces.items()
+                            if isinstance(face.get('thumb'), str)}
     for image in images:
         for face in image.get('faces', []):
+            face.pop('thumb', None)
             face.setdefault('eye_state', eye_state(face))
             face.setdefault('usable_source', usable_source(face))
     return {'images': [{'width': i.get('width'), 'height': i.get('height'), 'faces': i.get('faces', [])} for i in images],

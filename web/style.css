@@ -74,3 +74,25 @@
 .face-ok{box-shadow:inset 3px 0 #88dd77}
 .face-add{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:6px;min-width:0}
 .face-add>*{max-width:100%}
+
+/* Group rescue: faces under the main photo, closed eyes first. */
+.face-board{margin-top:14px;display:grid;gap:14px}
+.face-group h4,.face-group summary{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--ink);cursor:default}
+.face-group summary{cursor:pointer}
+.face-group h4 span,.face-group summary span{color:var(--muted);font-weight:400;margin-left:4px}
+.face-group-closed h4{color:#ff8877}
+.face-group-unsure h4{color:#ffcc55}
+.face-cards{display:grid;gap:10px}
+.face-cards.compact{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.face-card{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.face-card.focus{border-color:var(--ink)}
+.face-cards.compact .face-card{flex-direction:column;gap:4px;padding:6px}
+.face-name{background:none;border:0;padding:0;color:var(--muted);font-size:12px;white-space:nowrap;cursor:pointer;min-width:44px;text-align:left}
+.face-picks{display:flex;flex-wrap:wrap;gap:6px}
+.face-pick{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:2px solid transparent;border-radius:10px;padding:3px;color:var(--muted);font-size:11px;cursor:pointer}
+.face-pick img,.face-missing{width:80px;height:80px;border-radius:7px;object-fit:cover;display:block;background:rgba(127,127,127,.15)}
+.face-missing{display:grid;place-items:center;font-size:11px}
+.face-cards.compact .face-pick img{width:64px;height:64px}
+.face-pick.chosen{border-color:var(--accent,#f0a040);color:var(--ink)}
+.face-pick.dim img{opacity:.55}
+.face-pick:focus-visible{outline:2px solid var(--accent,#f0a040);outline-offset:2px}

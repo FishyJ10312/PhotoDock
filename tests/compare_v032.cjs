@@ -41,6 +41,8 @@ async function run(){
   addEventListener:(n,fn)=>events[n]=fn,showModal(){this.open=true;},close(){this.open=false;events.close();}};
  const viewer=new ComparisonViewer(root);
  await viewer.open({id:'a'.repeat(32),can_compare:true,reference_fullres:true});
+ // The main photo is its own file, not a second query string on the display image.
+ assert.equal(nodes['#compare-reference'].src,'/export/'+'a'.repeat(32)+'?file=reference');
  assert.equal(viewer.width,1800);assert.equal(nodes['#compare-surface'].style.width,'800px');
  context.fetch=async()=>({ok:true,json:async()=>({width:1800,height:900,ids:['a','b','c','d','e'],fusion:'clean',shadow_cleanup:true,fusion_report:{rejected_fraction:.2,fallback_pixels:1280}})});
  await viewer.readRecipe('a',viewer.epoch);
