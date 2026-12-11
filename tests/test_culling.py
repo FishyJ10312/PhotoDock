@@ -225,7 +225,7 @@ class FrontendTextTests(unittest.TestCase):
         web = Path(__file__).resolve().parents[1] / 'web'
         app = (web / 'app.js').read_text(encoding='utf-8')
         self.assertIn("a.kind==='raw'?`<span class=\"asset-xmp-state\" data-xmp-asset", app)
-        self.assertIn('星级保存在 PhotoDock', app)
+        self.assertNotIn('评级后自动保存 XMP</span>`:`<span class="asset-xmp-state', app)
         self.assertIn("a.kind==='raw'?' · RAW 旁车自动保存", (web / 'review.js').read_text(encoding='utf-8'))
         self.assertIn("asset.kind!=='raw'", (web / 'designs.js').read_text(encoding='utf-8'))
 

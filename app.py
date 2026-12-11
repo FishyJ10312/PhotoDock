@@ -509,7 +509,7 @@ def make_server(lib, receiver, port, *, desktop_control=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=f'PhotoDock v{APP_VERSION} · local camera inbox')
+    parser = argparse.ArgumentParser(description=f'Photo Quay v{APP_VERSION} · local camera inbox')
     parser.add_argument('--data', default=str(BASE / 'data'))
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--receive', action='store_true', help='Start LAN FTP receiver immediately')
@@ -528,7 +528,7 @@ def _run_backend(args):
         server = make_server(lib, receiver, args.port, desktop_control=args.desktop_control)
         if args.receive:
             receiver.start()
-        print(f'PhotoDock v{APP_VERSION}: http://127.0.0.1:{server.server_port}', flush=True)
+        print(f'Photo Quay v{APP_VERSION}: http://127.0.0.1:{server.server_port}', flush=True)
         if args.desktop_control:
             server.desktop.emit(sys.stdout, 'ready', status=server.desktop.status())
             threading.Thread(target=server.desktop.serve_control, args=(sys.stdin, sys.stdout),

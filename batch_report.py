@@ -113,7 +113,7 @@ COLUMNS = [
 ]
 COLUMN_KEYS = [key for key, _ in COLUMNS]
 
-EVIDENCE = ('本报告列出 PhotoDock 数据库中的记录：归档、NAS 与 XMP 状态是记录时的核对结果，'
+EVIDENCE = ('本报告列出 Photo Quay 数据库中的记录：归档、NAS 与 XMP 状态是记录时的核对结果，'
             '不代表导出此刻磁盘或 NAS 在线。只有“重新核验”一列是本次实际读取原片得到的结果。')
 
 
@@ -585,7 +585,7 @@ def build(lib, request):
         'schema': SCHEMA, 'app_version': APP_VERSION,
         'generated_at': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
         'scope': scope, 'scope_label': scope_label(scope, meta),
-        'date_basis': {'received_date': '文件被 PhotoDock 接收的日期', 'captured_date': '相机记录的拍摄日期（未知时留空，不以今天代替）'},
+        'date_basis': {'received_date': '文件被 Photo Quay 接收的日期', 'captured_date': '相机记录的拍摄日期（未知时留空，不以今天代替）'},
         'evidence': EVIDENCE, 'storage': settings, **meta,
         'summary': _summary(rows), 'reconciliation': _reconcile(spec, rows, manifest),
         'verification': verification,
@@ -652,7 +652,7 @@ def filename(report, extension):
     else:
         part = 'selected-%d' % len(scope['ids'])
     stamp = re.sub(r'[^0-9T]', '', report['generated_at'][:19])
-    return 'PhotoDock-batch-report-%s-%s.%s' % (part, stamp, extension)
+    return 'PhotoQuay-batch-report-%s-%s.%s' % (part, stamp, extension)
 
 
 def export(lib, request):

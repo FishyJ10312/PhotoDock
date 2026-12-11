@@ -77,7 +77,7 @@ class NativeFolderPicker:
                     location = backend.parent.parent/'Helpers' if bundled else backend/'native'
                     helper = location/'PhotoDockFolderPicker.app/Contents/MacOS/PhotoDockFolderPicker'
                     if not helper.is_file():
-                        raise ValueError('系统选择器组件缺失，请使用完整的 PhotoDock 安装包')
+                        raise ValueError('系统选择器组件缺失，请使用完整的 Photo Quay 安装包')
                     process = subprocess.Popen([str(helper),json.dumps({'target':job['target'],'path':job['path']})],
                                                stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
                     job['process'] = process

@@ -190,7 +190,7 @@ class Library:
         initialize_batch_report(self.db)
         self.db.execute('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
         if prior_schema is not None and prior_schema > db_backup.SCHEMA_VERSION:
-            startup_warnings.append('资料库由更新的 PhotoDock 版本写入；当前版本只使用已知字段，不删除新增内容')
+            startup_warnings.append('资料库由更新的 Photo Quay 版本写入；当前版本只使用已知字段，不删除新增内容')
         self.db.execute('PRAGMA user_version=%d' % max(prior_schema or 0, db_backup.SCHEMA_VERSION))
         if backfill_upto is not None:
             self.db.execute("INSERT OR IGNORE INTO app_meta VALUES('maintenance_upto',?)", (str(backfill_upto),))

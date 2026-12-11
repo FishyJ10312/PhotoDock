@@ -88,7 +88,7 @@ class XmpSyncService:
             self.tasks[tid]=t
             try:self._save(t)
             except OSError:
-                self.tasks.pop(tid,None);raise ValueError('无法保存同步任务，请检查 PhotoDock 资料库磁盘空间') from None
+                self.tasks.pop(tid,None);raise ValueError('无法保存同步任务，请检查 Photo Quay 资料库磁盘空间') from None
             self.lib.start_task(self._check,(t,),'xmp-check:'+tid)
             return self._public(t)
 
@@ -152,7 +152,7 @@ class XmpSyncService:
     def _assert_current(self,row):
         current=self.lib.rows('SELECT assets.*'+NOTE_FIELDS+' FROM assets WHERE id=?',(row['id'],))
         if not current or any(current[0][k]!=row[k] for k in ('path','bytes','sha','kind','rating','rating_revision')):
-            raise ValueError('原片关联或 PhotoDock 星级已变化，请重新检查')
+            raise ValueError('原片关联或 Photo Quay 星级已变化，请重新检查')
 
     def apply(self,data):
         with self.lock:

@@ -43,7 +43,7 @@ async function fail(request,message){request.reject(Error(message));for(let i=0;
 const button=(f,id,action)=>f.nodes['#import-history-tasks'].querySelectorAll('[data-import-action]').find(b=>b.dataset.importTask===id&&b.dataset.importAction===action);
 (async()=>{
  assert.ok(html.indexOf('src="/import_history.js"')<html.indexOf('src="/imports.js"'));
- const dialog=html.split('<dialog id="import-history-dialog"')[1].split('</dialog>')[0];for(const label of ['全部任务','未完成','已完成','已取消','每页最多 20','不会扫描或连接相机'])assert.ok(dialog.includes(label),label);
+ const dialog=html.split('<dialog id="import-history-dialog"')[1].split('</dialog>')[0];for(const label of ['全部任务','未完成','已完成','已取消','沿用原来的日期和选片条件'])assert.ok(dialog.includes(label),label);
  for(const options of [{noClass:true},{noDialog:true}]){const legacy=fixture(options);assert.equal(legacy.history,null);assert.equal(legacy.nodes['#import-history-open'].disabled,true);await legacy.nodes['#import-history-open'].onclick();assert.equal(legacy.requests.length,0);legacy.close();}
  const f=fixture(),{history,nodes,take,requests,ui}=f;assert.ok(history instanceof ImportHistory);assert.equal(requests.length,0,'History initialization may not scan, connect or read');
  const open=nodes['#import-history-open'].onclick(),initial=take('/api/imports/task_history');assert.deepEqual(initial.body,{page:0,page_size:20,filter:'all'});assert.equal(nodes['#import-history-next'].disabled,true);await settle(initial,historyResult());await open;

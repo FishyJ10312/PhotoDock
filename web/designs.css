@@ -433,3 +433,235 @@ html[data-design=b] #batch-xmp-sync{margin-block-start:12px}
 .imports-upload-note{margin:0 0 14px;font-size:12px;color:var(--muted,#8a8f98);line-height:1.6}
 .imports-upload-note .text-btn{display:inline;padding:0 2px;font-size:inherit}
 #regenerate-password{margin-left:6px}
+
+/* ===== macOS theme (2026-12): native materials, depth, light + dark following the system. =====
+   Layered last on top of the B workspace; it changes only appearance, never ids or behaviour. */
+html.mac[data-design=b]{
+ color-scheme:light;
+ --bg:#f2f2f5;--paper:#ffffff;--light:#ececf0;--surface-deep:#e6e6eb;
+ --ink:#1d1d1f;--secondary:#3c3c43;--muted:#6e6e73;--line:rgba(0,0,0,.11);
+ --accent:#0a7cff;--accent-ink:#0066d6;--on-accent:#fff;--green:#248a3d;--gold:#f5a623;--danger:#d70015;--warning:#c27c00;
+ --glass:rgba(250,250,252,.72);--glass-strong:rgba(255,255,255,.86);--glass-edge:rgba(255,255,255,.7);
+ --fill:rgba(120,120,128,.12);--fill-2:rgba(120,120,128,.08);--raised:#fff;
+ --shadow-1:0 .5px 0 rgba(0,0,0,.04),0 1px 3px rgba(0,0,0,.06);
+ --shadow-2:0 0 0 .5px rgba(0,0,0,.06),0 2px 6px rgba(0,0,0,.05),0 12px 32px rgba(0,0,0,.07);
+ --shadow-3:0 0 0 .5px rgba(0,0,0,.08),0 24px 64px rgba(0,0,0,.22),0 8px 20px rgba(0,0,0,.10);
+ --pd-surface:var(--paper);--pd-ink:var(--ink);--pd-muted:var(--muted);--pd-border:var(--line);--pd-hover:var(--fill);--pd-accent:var(--accent)
+}
+@media (prefers-color-scheme:dark){html.mac[data-design=b]{
+ color-scheme:dark;
+ --bg:#151517;--paper:#232326;--light:#2c2c30;--surface-deep:#111113;
+ --ink:#f5f5f7;--secondary:#d1d1d6;--muted:#a1a1a8;--line:rgba(255,255,255,.12);
+ --accent:#0a84ff;--accent-ink:#4ea4ff;--green:#30d158;--gold:#ffc340;--danger:#ff6961;--warning:#ffb340;
+ --glass:rgba(40,40,44,.66);--glass-strong:rgba(36,36,40,.84);--glass-edge:rgba(255,255,255,.10);
+ --fill:rgba(120,120,128,.24);--fill-2:rgba(120,120,128,.14);--raised:#3a3a3e;
+ --shadow-1:0 0 0 .5px rgba(255,255,255,.06),0 1px 3px rgba(0,0,0,.4);
+ --shadow-2:0 0 0 .5px rgba(255,255,255,.08),0 2px 8px rgba(0,0,0,.35),0 14px 36px rgba(0,0,0,.35);
+ --shadow-3:0 0 0 .5px rgba(255,255,255,.12),0 28px 70px rgba(0,0,0,.6),0 8px 24px rgba(0,0,0,.4)
+}}
+@supports (color:AccentColor){html.mac[data-design=b]{--accent:AccentColor}}
+html.mac body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;background:var(--bg)}
+html.mac ::selection{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+html.mac :is(button,input,a,summary,[tabindex]):focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 50%,transparent);outline-offset:1px;border-radius:8px}
+html.mac input[type=checkbox],html.mac input[type=radio],html.mac input[type=range],html.mac progress{accent-color:var(--accent)}
+html.mac *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 25%,transparent) transparent}
+
+/* Sidebar: a floating sheet of glass (source list). */
+html.mac[data-design=b] .sidebar{inset:10px auto 10px 10px;height:auto;width:224px;padding:18px 10px 12px;border:0;border-radius:18px;background:var(--glass);
+ -webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:var(--shadow-2),inset 0 0 0 .5px var(--glass-edge);z-index:20}
+html.mac[data-design=b] main{margin-left:244px;padding:0 32px 48px;max-width:1760px}
+html.mac .brand{font-size:17px;font-weight:700;letter-spacing:-.3px;padding:0 6px;gap:10px}
+html.mac .brand-icon{width:30px!important;height:30px!important;border-radius:8px!important;font-size:24px!important;line-height:26px!important;color:#fff!important;
+ background:var(--accent)!important;box-shadow:none}
+html.mac .brand-icon span{color:rgba(255,255,255,.75)!important}
+html.mac .brand small{font-size:11px;color:var(--muted);font-weight:500;margin-top:1px}
+html.mac .sidebar-label{margin:26px 10px 6px!important;font-size:11px!important;font-weight:600;color:var(--muted)}
+html.mac .sidebar nav{gap:2px!important}
+html.mac .nav{min-height:32px!important;padding:6px 10px!important;border-radius:8px!important;font-size:13px!important;color:var(--ink)!important;gap:9px!important;font-weight:400}
+html.mac .nav .pd-icon,html.mac .nav svg{width:17px;height:17px;color:var(--accent);flex-shrink:0}
+html.mac .nav:not(.active):hover{background:var(--fill-2)!important}
+html.mac .nav.active{background:var(--fill)!important;box-shadow:none!important;font-weight:600;color:var(--ink)!important}
+html.mac .nav i{background:none;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;padding:0}
+html.mac .nav small{border:0;background:var(--fill);color:var(--muted);border-radius:6px;padding:1px 6px;font-size:10px}
+html.mac .sidebar-bottom{margin:auto 0 0;padding:8px 10px!important;border:0;background:none;font-size:11px!important;line-height:1.45!important;color:var(--muted);align-items:center}
+html.mac .sidebar-bottom small{font-weight:400;color:var(--muted);font-size:11px!important;margin-top:2px}
+html.mac .sidebar-bottom b{font-weight:400;color:var(--muted);font-size:11px!important}
+html.mac .local-dot{background:#34c759;width:6px;height:6px;margin-top:0;box-shadow:none}
+
+/* Toolbar: translucent, sticks to the top while content scrolls beneath it. */
+html.mac[data-design=b] .topbar{position:sticky;top:0;z-index:15;height:52px;margin:0 -32px;padding:0 32px;border-bottom:.5px solid var(--line);font-size:12px;color:var(--muted);
+ background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8)}
+html.mac .topbar em{color:var(--muted);opacity:.6}
+html.mac .topbar .text-btn{border-radius:6px!important;padding:4px 8px!important;color:var(--ink)!important;background:none}
+html.mac .topbar .text-btn:hover{background:var(--fill)!important}
+html.mac .local-badge{border:0;background:none;color:var(--muted)}
+
+/* Type. */
+html.mac h1{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC",sans-serif;font-size:22px!important;font-weight:700!important;letter-spacing:-.3px!important;color:var(--ink)}
+html.mac h2{letter-spacing:-.3px}html.mac h3{letter-spacing:-.2px;font-weight:600}
+html.mac .eyebrow{color:var(--muted);font-weight:600;letter-spacing:0;text-transform:none}
+html.mac .heading p,html.mac .subtle,html.mac .field-note{color:var(--muted)}
+
+/* Surfaces with depth. */
+html.mac :is(.card,.receive-panel,.storage-panel,.settings-form,.guide,.studio-tools,.studio-canvas,.design-inspector,.design-storage-flow,.draft-toolbar,.batch-panel,.xmp-auto-panel,.library-filters,.imports-destination,.imports-method,.draft-recovery,.brush-entry){
+ background:var(--paper)!important;border:0!important;border-radius:10px!important;box-shadow:0 0 0 .5px var(--line),0 1px 2px rgba(0,0,0,.04)!important}
+html.mac[data-design=b] .studio-canvas,html.mac[data-design=b] .design-inspector{background:var(--paper)!important}
+html.mac .stats>div{background:var(--paper);border:0!important;border-radius:10px;box-shadow:0 0 0 .5px var(--line);padding:14px 16px}
+html.mac .stats{gap:14px;border:0}
+html.mac .stats b{letter-spacing:-.3px;font-weight:600;font-size:22px!important}
+html.mac :is(.tag,.tiny-tag,.beta){border:0!important;background:var(--fill)!important;color:var(--secondary)!important;border-radius:6px!important}
+html.mac hr,html.mac .route-line{border-color:var(--line)}
+html.mac .route-icon{border:0;background:var(--fill);color:var(--secondary);border-radius:9px}
+
+/* Buttons: capsules; primary is filled with the accent, secondary is a raised control. */
+html.mac :is(.button,.folder-pick){border-radius:7px!important;font-weight:500;min-height:28px;padding:4px 12px;font-size:13px;transition:filter .15s,background .15s}
+html.mac .primary{background:var(--accent)!important;border:0!important;color:var(--on-accent)!important;box-shadow:0 .5px 1px rgba(0,0,0,.18)!important}
+html.mac .primary:hover:not(:disabled){filter:brightness(1.08)}
+html.mac .primary:active:not(:disabled){filter:brightness(.92)}
+html.mac :is(.secondary,.folder-pick){background:var(--raised)!important;border:0!important;color:var(--ink)!important;box-shadow:0 0 0 .5px var(--line),0 1px 2px rgba(0,0,0,.08)!important}
+html.mac :is(.secondary,.folder-pick):hover:not(:disabled){background:color-mix(in srgb,var(--raised) 88%,var(--ink))!important}
+html.mac .text-btn{color:var(--accent-ink)!important;border-radius:8px}
+html.mac .text-btn:hover:not(:disabled){background:var(--fill-2)!important}
+html.mac button:disabled{opacity:.4;cursor:default}
+
+/* Segmented controls and filter pills. */
+html.mac :is(.library-kinds,.draft-tabs,.import-segment){display:inline-flex;gap:0!important;padding:2px;border-radius:9px;background:var(--fill)}
+html.mac .library-kinds button{border:0!important;border-radius:7px!important;padding:4px 12px!important;color:var(--ink)!important;background:transparent;font-size:12px!important}
+html.mac .library-kinds button[aria-pressed=true],html.mac .draft-tabs [aria-pressed=true]{background:var(--raised)!important;color:var(--ink)!important;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.05)!important}
+html.mac .library-rating-filters{border-top:.5px solid var(--line)!important}
+html.mac .library-rating-filters button{border:0!important;border-radius:999px!important;background:var(--fill-2)!important;color:var(--ink)!important;padding:4px 11px!important}
+html.mac .library-rating-filters button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 16%,transparent)!important;color:var(--accent-ink)!important;font-weight:600}
+html.mac .imports-method{padding:14px 16px}
+html.mac .imports-method.active,html.mac .imports-method[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent),var(--shadow-2)!important}
+html.mac .mode{border:0!important;border-radius:12px!important;background:var(--fill-2)!important}
+html.mac .mode:has(input:checked){background:color-mix(in srgb,var(--accent) 12%,transparent)!important;box-shadow:inset 0 0 0 1.5px var(--accent)}
+html.mac .archive-card{border:0!important;background:var(--fill-2)!important;border-radius:12px!important}
+html.mac .archive-card:has(input:checked){background:color-mix(in srgb,var(--accent) 12%,transparent)!important;box-shadow:inset 0 0 0 1.5px var(--accent)}
+html.mac .archive-card:has(input:checked) .choice-dot{background:var(--accent)!important}
+
+/* Fields. */
+html.mac :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),textarea){border:0!important;border-radius:8px!important;background:var(--fill-2)!important;color:var(--ink)!important;box-shadow:inset 0 0 0 .5px var(--line)}
+html.mac :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),textarea):focus{outline:0;box-shadow:inset 0 0 0 .5px var(--line),0 0 0 3px color-mix(in srgb,var(--accent) 40%,transparent)!important}
+html.mac .pd-select>button{border:0;border-radius:8px;background:var(--raised);box-shadow:0 0 0 .5px var(--line),0 1px 2px rgba(0,0,0,.08);min-height:32px;padding:5px 10px}
+html.mac .pd-select>button[aria-expanded=true]{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 40%,transparent)}
+html.mac .pd-select-menu,html.mac[data-design=b] .pd-select-menu{border:0;border-radius:12px;padding:5px;background:var(--glass-strong);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:var(--shadow-3)}
+html.mac .pd-select-menu [role=option]{border-radius:6px}
+html.mac .pd-select-menu [role=option]:hover,html.mac .pd-select-menu [role=option][data-active=true]{background:var(--accent);color:#fff}
+html.mac[data-design=b] .pd-select-menu [role=option][aria-selected=true]{color:var(--accent-ink)}
+html.mac details>summary{color:var(--secondary)}
+
+/* Photos: rounded, lifted, selected ring in the accent. */
+html.mac .photo{border:0!important;border-radius:8px!important;background:var(--paper)!important;box-shadow:0 0 0 .5px var(--line)}
+html.mac .photo img{border-radius:8px 8px 0 0;background:var(--surface-deep)}
+html.mac .photo.selected{box-shadow:0 0 0 3px var(--accent),var(--shadow-2)!important;border-color:transparent!important}
+html.mac .photo-sub{color:var(--muted)}
+html.mac .design-preview-image{border-radius:12px;background:var(--surface-deep)}
+html.mac .design-stars button[aria-pressed=true]{color:var(--gold)}
+html.mac .design-inspector dl{background:var(--fill-2);border-radius:10px;padding:0 12px}
+html.mac .design-inspector dl>div:last-child{border-bottom:0}
+html.mac[data-design=b] .design-inspector dl>div{border-bottom:.5px solid var(--line)}
+html.mac .toolbar{border-bottom:.5px solid var(--line)!important}
+html.mac .empty,html.mac .dropzone,html.mac .canvas-empty{border:1.5px dashed color-mix(in srgb,var(--ink) 18%,transparent)!important;border-radius:16px!important;background:var(--fill-2)!important}
+html.mac .events>*{border-color:var(--line)!important}
+
+/* Tables. */
+html.mac table{border-collapse:separate;border-spacing:0}
+html.mac :is(.imports-preview,.import-details-table) th{background:color-mix(in srgb,var(--paper) 80%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--muted);font-weight:600;font-size:11px;border-bottom:.5px solid var(--line)!important}
+html.mac :is(.imports-preview,.import-details-table) tbody tr:nth-child(even){background:var(--fill-2)}
+html.mac :is(.imports-preview,.import-details-table) td{border:0!important}
+
+/* Sheets and dialogs: glass panels over a dimmed, blurred window. */
+html.mac[data-design=b] dialog,html.mac .review-dialog,html.mac .draft-library-dialog,html.mac #design-queue{border:0!important;border-radius:22px!important;background:var(--glass-strong)!important;color:var(--ink);
+ -webkit-backdrop-filter:blur(40px) saturate(1.8);backdrop-filter:blur(40px) saturate(1.8);box-shadow:var(--shadow-3)!important;font-family:inherit}
+html.mac[data-design=b] dialog::backdrop,html.mac .draft-library-dialog::backdrop{background:rgba(0,0,0,.28)!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html.mac[data-design=b] .review-dialog{background:color-mix(in srgb,var(--surface-deep) 92%,transparent)!important}
+html.mac[data-design=b] .review-dialog button{border:0!important;border-radius:999px!important;background:var(--fill)!important;color:var(--ink)!important}
+html.mac[data-design=b] .review-dialog button:hover:not(:disabled){background:color-mix(in srgb,var(--fill) 70%,var(--ink) 12%)!important}
+html.mac[data-design=b] dialog :is(.button,.folder-pick){border-radius:7px;min-height:28px;padding:4px 12px}
+
+/* Progress and status. */
+html.mac progress{border-radius:999px;overflow:hidden;height:6px}
+html.mac .dot.live,html.mac #receive-dot.live{background:#34c759;box-shadow:none}
+html.mac .sequence-moment[aria-pressed=true]{color:var(--on-accent)!important}
+
+@media(max-width:1000px){html.mac[data-design=b] .sidebar{width:60px;padding:16px 8px}html.mac[data-design=b] main{margin-left:80px;padding:0 20px}html.mac[data-design=b] .topbar{margin:0 -20px;padding:0 20px}html.mac .nav{justify-content:center}}
+@media(max-width:520px){html.mac[data-design=b] .sidebar{inset:8px auto 8px 8px;width:52px}html.mac[data-design=b] main{margin-left:66px;padding:0 12px}html.mac[data-design=b] .topbar{margin:0 -12px;padding:0 12px}}
+@media (prefers-reduced-transparency:reduce){html.mac[data-design=b]{--glass:var(--paper);--glass-strong:var(--paper)}}
+@media (prefers-reduced-motion:reduce){html.mac .photo{transition:none}html.mac .photo:hover{transform:none}}
+html.mac .imports-method-choice{border:1.5px solid color-mix(in srgb,var(--ink) 25%,transparent)!important;background:none!important;box-shadow:none!important}
+html.mac .imports-method[aria-pressed=true] .imports-method-choice{border:4px solid var(--accent)!important;background:#fff!important}
+html.mac .library-layout-controls{gap:0!important;padding:2px;border-radius:9px;background:var(--fill)}
+html.mac .library-layout-controls button{border:0;border-radius:7px!important;padding:4px 10px!important;color:var(--ink)!important;background:transparent!important}
+html.mac .library-layout-controls [aria-pressed=true]{background:var(--raised)!important;color:var(--ink)!important;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.05)}
+html.mac .storage-disclosure{border:0!important;border-radius:10px!important;background:var(--paper)!important;box-shadow:0 0 0 .5px var(--line);padding:0 20px!important;margin-top:14px!important}
+
+/* macOS theme: second pass (studio, loupe, cards, labels). */
+html.mac[data-design=b] .studio-layout{gap:20px!important}
+html.mac .label-red,html.mac .asset-label-red{background:#ff3b30!important}
+html.mac .label-yellow,html.mac .asset-label-yellow{background:#ffcc00!important}
+html.mac .label-green,html.mac .asset-label-green{background:#34c759!important}
+html.mac .label-blue,html.mac .asset-label-blue{background:#007aff!important}
+html.mac .label-purple,html.mac .asset-label-purple{background:#af52de!important}
+html.mac[data-design=b] .review-dialog button.label-swatch{min-height:0!important;width:18px;height:18px;padding:0!important;border-radius:50%!important;border:2px solid transparent!important}
+html.mac[data-design=b] .review-dialog button.label-swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--ink)!important}
+html.mac .review-pane{border:0!important;border-radius:14px!important;background:var(--surface-deep);box-shadow:inset 0 0 0 .5px var(--line)}
+html.mac .review-pane.review-active{box-shadow:inset 0 0 0 2px var(--accent)}
+html.mac .review-pane-heading{background:transparent!important}
+html.mac .review-pane>:last-child{background:transparent!important}
+html.mac .review-footer{background:transparent!important;border-top:.5px solid var(--line)!important}
+html.mac .review-segment,html.mac .review-tools>div:first-child{border:0!important;background:var(--fill)!important;border-radius:999px!important;padding:2px!important}
+html.mac[data-design=b] .review-dialog .review-segment button{background:transparent!important}
+html.mac[data-design=b] .review-dialog .review-segment button[aria-pressed=true]{background:var(--raised)!important;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+html.mac[data-design=b] .review-dialog :is(.review-stars,.review-flags) button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,transparent)!important;color:var(--accent-ink)!important;font-weight:600}
+html.mac .asset-card-actions{padding-top:6px}
+html.mac .asset-card-actions button,html.mac .asset-card .text-btn{font-size:11px!important;padding:2px 6px!important;min-height:22px!important}
+html.mac .asset-rating{font-size:11px;color:var(--muted)}
+html.mac .photo img{padding:0!important;object-fit:cover}
+html.mac .workspace-live .photo img,html.mac.workspace-live .photo img{object-fit:cover}
+html.mac .photo-meta{padding:9px 11px}
+html.mac .photo-name{font-weight:500}
+html.mac .canvas-empty{color:var(--muted)}
+html.mac #roi-canvas,html.mac #sequence-canvas{border-radius:12px}
+html.mac .studio-frame{border:0!important;border-radius:10px!important;box-shadow:var(--shadow-1);background:var(--paper)!important}
+html.mac .jobs>*,html.mac .imports-tasks>*{border-radius:14px}
+html.mac .select-badge{border-radius:999px!important;min-width:22px;height:22px;background:var(--accent)!important;color:#fff!important;border:2px solid #fff!important;box-shadow:0 1px 3px rgba(0,0,0,.3);display:grid;place-items:center;font-weight:700;font-size:11px}
+html.mac .review-pane.review-active{box-shadow:0 0 0 2px var(--accent)}
+html.mac .review-panes{padding:2px 16px!important}
+
+/* Inside the PhotoDock app window: the traffic lights sit in the sidebar, the toolbar starts below the drag strip. */
+html.native-window.mac[data-design=b] .sidebar{inset:8px auto 8px 8px;padding-top:46px}
+html.native-window.mac[data-design=b] main{margin-left:240px}
+html.native-window.mac[data-design=b] .topbar{height:62px;padding-top:12px}
+html.native-window body{-webkit-user-select:none;user-select:none}
+html.native-window :is(input,textarea,[contenteditable],td,dd,.field-note,p,.photo-name,code,pre){-webkit-user-select:text;user-select:text}
+
+/* Native-app language: no hero copy, eyebrows or decorative chrome. */
+html.mac .sidebar-label{margin-top:4px!important}
+html.mac .heading{margin:20px 0 16px!important;align-items:center!important}
+html.mac .heading .eyebrow,html.mac .heading>div>p{display:none}
+html.mac footer{display:none}
+html.mac .receive-panel{text-align:left!important}
+html.mac .receive-panel h2{font-size:17px!important;font-weight:600!important;letter-spacing:-.2px!important;margin:10px 0 4px!important}
+html.mac .receive-panel p{margin:0 0 14px!important;color:var(--muted)}
+html.mac .receive-panel #receiver-toggle{margin:0!important}
+html.mac .select-badge{border-width:1.5px!important;box-shadow:none}
+html.mac .sidebar{box-shadow:0 0 0 .5px var(--line),0 8px 24px rgba(0,0,0,.08)!important}
+html.mac #breadcrumb,html.mac .local-badge{display:none}
+html.mac .route-icon{display:none!important}
+html.mac .route-line{display:none!important}
+html.mac .route-step{padding:8px 0;border-bottom:.5px solid var(--line)}
+html.mac .route-step:last-of-type{border-bottom:0}
+html.mac .xmp-auto-panel{background:none!important;box-shadow:none!important;padding:0 2px!important;margin:-6px 0 10px!important;font-size:12px;color:var(--muted)}
+html.mac .library-search{font-size:0!important}
+html.mac .library-search input{font-size:13px!important;margin-top:0!important}
+
+/* Sidebar header: app mark and name under the traffic lights. */
+.brand-icon:has(.brand-mark){background:none!important;padding:0}
+html.mac .brand{display:flex!important;align-items:center;gap:10px;padding:0 6px 0 4px;margin:2px 0 18px;text-decoration:none}
+html.mac .brand-icon{width:44px!important;height:44px!important;border-radius:0!important;background:none!important;box-shadow:none!important;flex-shrink:0}
+html.mac .brand-mark{display:block;width:44px;height:44px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
+html.mac .brand-name{font-family:ui-serif,"New York",Georgia,serif;font-size:23px;font-weight:600;letter-spacing:-.4px;line-height:1.15;color:#e8692f}
+@media (prefers-color-scheme:dark){html.mac .brand-name{color:#ff8a4c}}
+html.mac .brand-word{display:block;height:24px;width:auto}
+html.mac .brand small{display:none}
+html.native-window.mac[data-design=b] .sidebar{padding-top:42px}

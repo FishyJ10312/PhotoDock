@@ -15,6 +15,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = runpy.run_path(str(ROOT/'version.py'))['APP_VERSION']
@@ -210,7 +211,7 @@ def build(args):
                      'libavutil', 'libswresample', 'libswscale', 'libx264', 'libx265')
         if any(p.name.lower().startswith(forbidden) for p in runtime.rglob('*')):
             raise ValueError('Unexpected FFmpeg/codec payload in no-FFmpeg runtime')
-    app = output/'PhotoDock.app'
+    app = output/'Photo Quay.app'
     contents = app/'Contents'
     resources = contents/'Resources'
     backend = resources/'backend'
@@ -286,23 +287,33 @@ def build(args):
         if not (backend/'sdk/build/photodock_sony_readonly').is_file():
             raise ValueError('Requested private SDK helper was not found')
     info = {
-        'CFBundleName': 'PhotoDock', 'CFBundleDisplayName': 'PhotoDock',
+        'CFBundleName': 'Photo Quay', 'CFBundleDisplayName': 'Photo Quay',
         'CFBundleIdentifier': 'com.photodock.desktop', 'CFBundleExecutable': 'PhotoDock',
         'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': VERSION,
         'CFBundleVersion': identity['build_number'], 'PhotoDockBackendVersion': VERSION,
         'PhotoDockEdition': identity['edition'],
         'LSUIElement': True, 'LSMultipleInstancesProhibited': True,
         'LSMinimumSystemVersion': '14.0', 'NSHighResolutionCapable': True,
+        'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True},
         'NSLocalNetworkUsageDescription': '接收同一局域网内相机发送的照片和视频。',
-        'NSHumanReadableCopyright': 'PhotoDock — local test build',
+        'NSHumanReadableCopyright': 'Photo Quay — local test build',
+        'CFBundleIconFile': 'AppIcon',
     }
     (contents/'Info.plist').write_bytes(plistlib.dumps(info))
     module_cache = ROOT/'packaging/cache/swift-module-cache'
     module_cache.mkdir(parents=True, exist_ok=True)
     run('xcrun', 'swiftc', '-O', '-parse-as-library', '-swift-version', '5', '-target', 'arm64-apple-macos14.0',
         '-module-cache-path', module_cache, '-file-prefix-map', str(ROOT)+'=PhotoDockSource',
-        '-framework', 'AppKit', '-framework', 'ServiceManagement', '-framework', 'CryptoKit',
-        ROOT/'desktop/PhotoDockApp.swift', '-o', contents/'MacOS/PhotoDock')
+        '-framework', 'AppKit', '-framework', 'ServiceManagement', '-framework', 'CryptoKit', '-framework', 'WebKit',
+        ROOT/'desktop/PhotoDockApp.swift', ROOT/'desktop/AppIcon.swift', '-o', contents/'MacOS/PhotoDock')
+    # App icon: rendered from the same Swift drawing, so no image files are kept in git.
+    with tempfile.TemporaryDirectory() as icon_tmp:
+        icon_tmp = Path(icon_tmp)
+        run('xcrun', 'swiftc', '-O', '-parse-as-library', '-swift-version', '5', '-target', 'arm64-apple-macos14.0',
+            '-module-cache-path', module_cache, ROOT/'desktop/AppIcon.swift', ROOT/'desktop/RenderAppIcon.swift',
+            '-o', icon_tmp/'render-icon')
+        run(icon_tmp/'render-icon', icon_tmp/'AppIcon.iconset')
+        run('iconutil', '-c', 'icns', icon_tmp/'AppIcon.iconset', '-o', resources/'AppIcon.icns')
     helpers = build_native_helpers(contents, module_cache)
     notices = resources/'Notices'
     notices.mkdir()
@@ -318,7 +329,7 @@ def build(args):
         shutil.copy2(ROOT/'packaging/opencv-build.json', notices/'opencv-build-recipe.json')
     shutil.copy2(ROOT/'packaging/python-runtime.json', notices/'python-runtime-origin.json')
     (notices/'NOTICE.txt').write_text(
-        'PhotoDock '+VERSION+' (build '+identity['build_number']+', '+identity['edition']+') — PRIVATE LOCAL TEST BUILD\n\n'
+        'Photo Quay '+VERSION+' (build '+identity['build_number']+', '+identity['edition']+') — PRIVATE LOCAL TEST BUILD\n\n'
         'This bundle includes CPython python-build-standalone, NumPy, Pillow, '
         'OpenCV, rawpy/LibRaw, pyftpdlib, pyasyncore and pyasynchat. Their license '
         'texts are retained in runtime/lib/python3.12/LICENSE.txt and the installed '
@@ -353,6 +364,7 @@ def build(args):
                     sdk_source_sha256=sdk_sources,
                     sdk_helper_rebuild=sdk_rebuild,
                     native_source_sha256=sha(ROOT/'desktop/PhotoDockApp.swift'),
+                    icon_source_sha256={p: sha(ROOT/'desktop'/p) for p in ('AppIcon.swift', 'RenderAppIcon.swift')},
                     runtime_asset=json.loads((ROOT/'packaging/python-runtime.json').read_text()),
                     dependencies=lock, dependency_profile=profile,
                     supplemental_vendor_notices=vendor,

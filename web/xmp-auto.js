@@ -3,7 +3,7 @@
  'use strict';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const valid=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id);
- const text=row=>!row?'评级后自动保存 XMP':row.status==='saved'?`XMP 已保存 · ${row.rating} ★`:['pending','writing'].includes(row.status)?'XMP 保存中…':row.status==='error'?'XMP 保存失败 · 可重试':row.status==='unsupported'?'仅存 PhotoDock · 此格式不使用旁车':'正在核对 XMP 状态…';
+ const text=row=>!row?'评级后自动保存 XMP':row.status==='saved'?`XMP 已保存 · ${row.rating} ★`:['pending','writing'].includes(row.status)?'XMP 保存中…':row.status==='error'?'XMP 保存失败 · 可重试':row.status==='unsupported'?'仅存 Photo Quay · 此格式不使用旁车':'正在核对 XMP 状态…';
  class AutoXmpStatus{
   constructor(doc,api){
    this.doc=doc;this.api=api;this.cache=new Map();this.tracked=new Set();this.waiting=new Set();this.summary={};this.failures=[];this.busy=false;this.retrying=false;this.timer=null;this.again=false;this.lastFailures='';this.version=0;this.disposed=false;
@@ -52,12 +52,12 @@
     button.hidden=this.cache.get(button.dataset.xmpAutoRetry)?.status!=='error';button.disabled=this.retrying;
    }
    const s=this.summary,pending=(s.pending||0)+(s.writing||0),failed=s.error||0;
-   const message='RAW 打星后自动保存 XMP'+(pending?` · ${pending} 个保存中`:'')+(s.saved?` · ${s.saved} 个已保存`:'')+(failed?` · ${failed} 个失败，请重试`:'')+(s.unsupported?` · ${s.unsupported} 个仅存 PhotoDock`:'');
+   const message='RAW 打星后自动保存 XMP'+(pending?` · ${pending} 个保存中`:'')+(s.saved?` · ${s.saved} 个已保存`:'')+(failed?` · ${failed} 个失败，请重试`:'')+(s.unsupported?` · ${s.unsupported} 个仅存 Photo Quay`:'');
    const status=this.$('#xmp-auto-status'),notice=this.connectionError||message;if(!modal&&status.textContent!==notice)status.textContent=notice;
    status.classList.toggle('imports-error',failed>0||!!this.connectionError);
    const retry=this.$('#xmp-auto-retry');retry.hidden=!this.failures.length;retry.disabled=this.retrying;retry.textContent='重试这 '+this.failures.length+' 个失败文件';
    const signature=JSON.stringify(this.failures);
-   if(signature!==this.lastFailures){this.lastFailures=signature;this.$('#xmp-auto-failures').innerHTML=this.failures.map(a=>`<li><b>${esc(a.name||a.asset_id)}</b><p>评级保留于 PhotoDock；XMP 未保存。${esc(a.message)}</p><button type="button" class="text-btn" data-xmp-auto-retry="${esc(a.asset_id)}">重试此文件</button></li>`).join('');}
+   if(signature!==this.lastFailures){this.lastFailures=signature;this.$('#xmp-auto-failures').innerHTML=this.failures.map(a=>`<li><b>${esc(a.name||a.asset_id)}</b><p>评级保留于 Photo Quay；XMP 未保存。${esc(a.message)}</p><button type="button" class="text-btn" data-xmp-auto-retry="${esc(a.asset_id)}">重试此文件</button></li>`).join('');}
    this.$('#xmp-auto-errors').hidden=!this.failures.length;
   }
   async retry(ids){

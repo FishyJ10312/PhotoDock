@@ -31,11 +31,11 @@ class DataRootLease:
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid():
-                raise RuntimeError('PhotoDock 后台锁文件无效，现有数据保持不变')
+                raise RuntimeError('Photo Quay 后台锁文件无效，现有数据保持不变')
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                raise RuntimeError('此照片库已有 PhotoDock 后台运行，请打开现有窗口') from None
+                raise RuntimeError('此照片库已有 Photo Quay 后台运行，请打开现有窗口') from None
             os.fchmod(fd, 0o600)
             os.ftruncate(fd, 0)
             os.write(fd, json.dumps({'product': 'PhotoDock', 'pid': os.getpid()}).encode('utf-8'))

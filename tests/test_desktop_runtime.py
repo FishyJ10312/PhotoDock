@@ -274,7 +274,7 @@ class DataRootLeaseTests(unittest.TestCase):
                     'DataRootLease(__import__("sys").argv[1]).__enter__()', str(root)],
                     cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=5)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn('已有 PhotoDock', result.stderr)
+                self.assertIn('已有 Photo Quay', result.stderr)
                 self.assertEqual(path.read_bytes(), before)
                 settings = root / 'settings.json'
                 settings.write_bytes(b'not-json: second startup must not parse or rewrite this')
@@ -282,7 +282,7 @@ class DataRootLeaseTests(unittest.TestCase):
                 result = subprocess.run([sys.executable, str(app), '--data', str(root), '--port', '0'],
                                         capture_output=True, text=True, timeout=5)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn('已有 PhotoDock', result.stderr)
+                self.assertIn('已有 Photo Quay', result.stderr)
                 self.assertEqual(settings.read_bytes(), b'not-json: second startup must not parse or rewrite this')
             with DataRootLease(root):
                 self.assertTrue(path.is_file())

@@ -53,7 +53,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 async function run(name){
  if(name==='eligibility'){
   const h=harness();assert.match(html,/id="detail-check"[^>]*disabled/);assert.doesNotMatch(html,/id="detail-check"[^>]* checked/);
-  assert.match(html,/至少 3 张有效采样/);assert.match(html,/最多占画面四分之一/);assert.match(html,/预览较小时可能保留原效果.*原尺寸成片.*未通过本区校验时保留原融合/);
+  assert.match(html,/不超过画面的四分之一/);
   assert.equal(h.api.params(false).detail_roi,null);assert.equal(h.node('#detail-check').disabled,true);
   const active=readyDetail();assert.equal(active.node('#detail-check').disabled,false);assert.equal(active.api.params(false).detail_roi,null);
   for(const id of ['people-check','preserve-motion-check','align-check']){
@@ -69,7 +69,7 @@ async function run(name){
   for(const id of ['protect-check','clean-region-check','shadow-check'])h.node('#'+id).checked=true;
   h.node('#roi-canvas').onpointerdown({clientX:100,clientY:100,pointerId:8});detail(h);
   for(const id of ['protect-check','clean-region-check','shadow-check'])assert.equal(h.node('#'+id).checked,false);
-  assert.equal(h.api.snapshot().drag,null);assert.deepEqual(h.released,[8]);assert.deepEqual(roi(h),oldROI);assert.equal(h.api.snapshot().image,oldImage);assert.match(h.node('#roi-caption').textContent,/车轮.*流水/);assert.match(h.node('#roi-canvas').attrs['aria-label'],/静态细节选区/);
+  assert.equal(h.api.snapshot().drag,null);assert.deepEqual(h.released,[8]);assert.deepEqual(roi(h),oldROI);assert.equal(h.api.snapshot().image,oldImage);assert.match(h.node('#roi-caption').textContent,/车轮.*四分之一/);assert.match(h.node('#roi-canvas').attrs['aria-label'],/静态细节选区/);
   for(const id of ['protect-check','clean-region-check','shadow-check']){detail(h);h.node('#'+id).checked=true;h.node('#'+id).onchange();assert.equal(h.node('#detail-check').checked,false);assert.equal(h.api.params(false).detail_roi,null);h.node('#'+id).checked=false;h.node('#'+id).onchange();}
   detail(h);h.node('#shadow-check').checked=true;assert.match(h.api.problem(),/只选择一种用途/);await assert.rejects(h.api.compose(false),/只选择一种用途/);assert.equal(h.posts.length,0);
  }else if(name==='region_limits'){

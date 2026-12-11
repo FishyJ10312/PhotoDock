@@ -25,11 +25,11 @@ class FrontendEntryTests(unittest.TestCase):
     designs = (WEB / 'designs.js').read_text(encoding='utf-8')
 
     def test_heading_import_buttons_open_card_import(self):
-        self.assertEqual(self.html.count('data-go-import>＋ 导入照片'), 2)
+        self.assertEqual(self.html.count('data-go-import>导入照片'), 2)
         self.assertIn("querySelectorAll('[data-go-import]').forEach(b=>b.onclick=()=>showView('imports'))", self.app)
         # Browser upload stays as a small-batch fallback inside the import page.
         self.assertEqual(self.html.count('import-trigger'), 1)
-        self.assertIn('从浏览器上传文件', self.html)
+        self.assertIn('选择文件上传', self.html)
         self.assertIn("addEventListener('drop'", self.app)
 
     def test_import_page_name_matches_navigation(self):

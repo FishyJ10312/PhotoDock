@@ -3,13 +3,13 @@
  'use strict';
  const root=document.documentElement;
  root.dataset.design='b';root.dataset.designPreview='false';
- root.classList.add('design-preview','workspace-live');
+ root.classList.add('design-preview','workspace-live','mac');
  const $=s=>document.querySelector(s);
- document.title='PhotoDock · 石墨暗房';
+ document.title='Photo Quay';
  const icons={inbox:'inbox',imports:'download',library:'images',studio:'sliders-horizontal',settings:'settings'};
  const svg=name=>'<svg class="pd-icon" aria-hidden="true"><use href="/ui-icons.svg#'+name+'"></use></svg>';
  for(const button of document.querySelectorAll('[data-view]')){const old=button.querySelector('svg');if(old)old.outerHTML=svg(icons[button.dataset.view]);}
- $('.sidebar-label').textContent='你的工作空间';$('.brand small').textContent='摄影工作台';
+ $('.sidebar-label').textContent='资料库';$('.brand small').textContent='';
  $('.sidebar-bottom b').textContent='v'+(document.querySelector('meta[name="photodock-version"]')?.content||'');
  const queue=document.createElement('button');queue.type='button';queue.id='design-queue-open';queue.className='text-btn';queue.innerHTML=svg('inbox')+'<span>收件队列</span>';$('.topbar>div').append(queue);
  $('#help-btn').textContent='相机连接';
@@ -78,7 +78,7 @@
   }
   current=asset||null;
   const stage=$('.design-preview-image'),image=stage.querySelector('img'),placeholder=stage.querySelector('.design-preview-placeholder');
-  {const x=$('#design-auto-xmp');if(asset&&asset.kind!=='raw'){delete x.dataset.xmpAsset;x.textContent='星级保存在 PhotoDock';x.dataset.xmpState='local';}else{x.dataset.xmpAsset=asset?.id||'';x.dataset.xmpRating=String(asset?.rating||0);}}$('#design-auto-retry').dataset.xmpAutoRetry=asset?.id||'';autoXmp?.paint();
+  {const x=$('#design-auto-xmp');if(asset&&asset.kind!=='raw'){delete x.dataset.xmpAsset;x.textContent='';x.dataset.xmpState='local';}else{x.dataset.xmpAsset=asset?.id||'';x.dataset.xmpRating=String(asset?.rating||0);}}$('#design-auto-retry').dataset.xmpAutoRetry=asset?.id||'';autoXmp?.paint();
   stage.disabled=!asset;$('#design-file-xmp').disabled=!asset||ratingBusy;$('#design-file-info').disabled=!asset;$('#design-file-relink').disabled=!asset;
   for(const b of stars.children){b.disabled=!asset||ratingBusy;b.setAttribute('aria-pressed',String(!!asset&&Number(b.dataset.designRating)<=(asset.rating||0)));}
   if(!asset){
@@ -94,7 +94,7 @@
   const folder=String(asset.path||'').split('/').slice(0,-1).join('/');
   $('#design-file-location').textContent=folder.split('/').slice(-2).join(' / ')||(detailCache.get(asset.id)?.failed?'未能读取 · 文件详情可重试':'正在读取记录…');$('#design-file-location').title=folder;
   $('#design-file-backup').textContent=({done:'已完成（归档记录）',pending:'待复制',error:'需重试',disabled:'未启用副本'})[asset.backup]||'未记录';
-  $('#design-file-backup').title='归档记录不代表副本磁盘当前在线';
+  $('#design-file-backup').title='上次归档时的记录';
   stage.setAttribute('aria-label',(asset.kind==='video'?'查看视频文件详情：':'放大查看：')+asset.name);
   const nextKey=asset.id+':'+!!asset.preview;if(nextKey===previewKey)return;previewKey=nextKey;
   image.onload=image.onerror=null;image.hidden=true;image.removeAttribute('src');placeholder.hidden=false;
@@ -120,7 +120,7 @@
  const tools=$('.studio-tools'),canvas=$('.studio-canvas');tools.classList.add('design-studio-tools');canvas.classList.add('design-studio-canvas');
  {tools.before(canvas);const help=document.createElement('details');help.className='design-canvas-notes';const summary=document.createElement('summary');summary.textContent='矩形选区与选片说明';help.append(summary);$('#roi-caption').before(help);for(const id of ['roi-caption','center-roi','studio-selection-note'])help.append($('#'+id));}
  const strip=$('#selected-strip'),film=document.createElement('div');film.className='design-filmstrip';film.innerHTML='<div class="design-filmstrip-caption"><b>本次选片</b><span>第一张为主图 · 可调整顺序</span></div>';strip.before(film);film.append(strip);
- const queueDialog=document.createElement('dialog');queueDialog.id='design-queue';queueDialog.setAttribute('aria-labelledby','design-queue-title');queueDialog.innerHTML='<div class="relink-heading"><div><span class="relink-kicker">'+'本机接收记录'+'</span><h2 id="design-queue-title">收件队列</h2><p>按接收日期汇总最近 7 个有记录的日期，展开查看文件。归档总数不代表整张卡已备份。</p></div><button type="button" id="design-queue-close" class="button secondary">关闭</button></div><div class="design-queue-summary"><span>'+svg('hard-drive')+'已归档 <b id="workspace-queue-total">—</b></span><span>'+svg('cloud')+'NAS 原片副本 <b id="workspace-queue-backup">—</b></span><span>待处理 / 重试 <b id="workspace-queue-pending">—</b></span></div><div class="design-queue-toolbar"><p id="workspace-queue-status" role="status">正在读取…</p><button type="button" id="workspace-queue-refresh" class="text-btn">刷新队列</button></div><div id="design-queue-rows"></div><button type="button" id="design-queue-relink" class="button secondary">'+svg('link')+'重新关联丢失原片</button>';
+ const queueDialog=document.createElement('dialog');queueDialog.id='design-queue';queueDialog.setAttribute('aria-labelledby','design-queue-title');queueDialog.innerHTML='<div class="relink-heading"><div><span class="relink-kicker">'+'本机接收记录'+'</span><h2 id="design-queue-title">收件队列</h2><p>最近 7 天的接收记录。</p></div><button type="button" id="design-queue-close" class="button secondary">关闭</button></div><div class="design-queue-summary"><span>'+svg('hard-drive')+'已归档 <b id="workspace-queue-total">—</b></span><span>'+svg('cloud')+'NAS 原片副本 <b id="workspace-queue-backup">—</b></span><span>待处理 / 重试 <b id="workspace-queue-pending">—</b></span></div><div class="design-queue-toolbar"><p id="workspace-queue-status" role="status">正在读取…</p><button type="button" id="workspace-queue-refresh" class="text-btn">刷新队列</button></div><div id="design-queue-rows"></div><button type="button" id="design-queue-relink" class="button secondary">'+svg('link')+'重新关联丢失原片</button>';
  document.body.append(queueDialog);$('#design-queue-close').onclick=()=>queueDialog.close();$('#design-queue-relink').onclick=e=>relinkControls.open(null,e.currentTarget);
  let queueEpoch=0,queueTimer=null;
  function paintQueue(s){
@@ -148,7 +148,7 @@
   }
   for(const element of existing.values())element.remove();
   host.querySelector('.design-queue-empty')?.remove();
-  if(!groups.length){const empty=document.createElement('p');empty.className='design-queue-empty';empty.textContent='尚无接收记录。相机发送或导入文件后，会按接收日期显示在这里。';host.append(empty);}
+  if(!groups.length){const empty=document.createElement('p');empty.className='design-queue-empty';empty.textContent='还没有接收记录';host.append(empty);}
  }
  const dayCache=new Map(),dayRequests=new Map();let dayEpoch=0;
  async function loadDay(day,append=false){

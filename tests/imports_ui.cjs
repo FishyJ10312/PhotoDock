@@ -28,7 +28,7 @@ const resolve=async(pending,index,value)=>{pending[index].resolve(value);await P
  assert.match(html,/data-view="imports"/);assert.match(html,/src="\/imports\.js"/);
  const dialog=html.split('<dialog id="imports-source-dialog"')[1].split('</dialog>')[0];
  assert.doesNotMatch(dialog,/folder-create|folder-new|<form/,'Card source browser must provide no write operation');
- assert.match(html,/type="password" autocomplete="off"/);assert.match(html,/重启软件后需重新连接验证/);
+ assert.match(html,/type="password" autocomplete="off"/);assert.match(html,/重启后需重新填写/);
  assert.equal(dayString(new Date(2026,0,2,0,0,0)),'2026-01-02');
  const f=fixture(),{ui,pending,nodes,scopes}=f;
  assert.equal(pending.length,0,'Initialization may not connect, discover, scan, or import');

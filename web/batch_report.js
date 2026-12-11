@@ -101,7 +101,7 @@
    const blob=await response.blob();
    const match=/filename="([^"]+)"/.exec(response.headers.get('Content-Disposition')||'');
    const url=global.URL.createObjectURL(blob),a=doc.createElement('a');
-   a.href=url;a.download=match?match[1]:'PhotoDock-batch-report.'+format;a.hidden=true;doc.body.append(a);a.click();a.remove();
+   a.href=url;a.download=match?match[1]:'PhotoQuay-batch-report.'+format;a.hidden=true;doc.body.append(a);a.click();a.remove();
    global.setTimeout(()=>global.URL.revokeObjectURL(url),30000);
    status('已下载 '+a.download+'。报告是记录与核验结果，不会改动任何文件。');
   }catch(error){status(error.message,true);}
@@ -145,7 +145,7 @@
  function open(detail,from){
   if(!detail||typeof detail!=='object')return;
   scope=Object.assign({},detail);manifest=null;manifestName='';verification=null;opener=from||doc.activeElement;global.clearTimeout(timer);
-  $('#batch-report-manifest-name').textContent='未载入：只能说明已收到的范围';$('#batch-report-manifest-clear').hidden=true;$('#batch-report-manifest').value='';
+  $('#batch-report-manifest-name').textContent='未载入清单';$('#batch-report-manifest-clear').hidden=true;$('#batch-report-manifest').value='';
   $('#batch-report-summary').replaceChildren();$('#batch-report-reconcile').replaceChildren();$('#batch-report-rows').replaceChildren();
   $('#batch-report-title').textContent='拍摄批次核对';$('#batch-report-generated').textContent='';paintVerification(null);
   if(!dialog.open)dialog.showModal();
@@ -158,7 +158,7 @@
  $('#batch-report-json').onclick=()=>download('json');
  $('#batch-report-verify').onclick=verify;
  $('#batch-report-manifest').onchange=event=>readManifest(event.target.files&&event.target.files[0]);
- $('#batch-report-manifest-clear').onclick=()=>{manifest=null;manifestName='';$('#batch-report-manifest').value='';$('#batch-report-manifest-name').textContent='未载入：只能说明已收到的范围';$('#batch-report-manifest-clear').hidden=true;load();};
+ $('#batch-report-manifest-clear').onclick=()=>{manifest=null;manifestName='';$('#batch-report-manifest').value='';$('#batch-report-manifest-name').textContent='未载入清单';$('#batch-report-manifest-clear').hidden=true;load();};
  dialog.addEventListener('close',()=>{++epoch;global.clearTimeout(timer);if(opener&&opener.isConnected&&typeof opener.focus==='function')opener.focus();});
  doc.addEventListener('photodock:report',event=>open(event.detail&&event.detail.scope,event.detail&&event.detail.opener));
  global.PhotoDockBatchReport={open};

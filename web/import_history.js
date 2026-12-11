@@ -79,7 +79,7 @@
     this.rows.innerHTML=result.tasks.map(task=>'<section class="import-history-record"><p class="field-note import-history-created">开始于 '+escape(typeof task.created==='string'?task.created.replace('T',' '):'时间未记录')+'</p>'+this.taskHTML(task)+'</section>').join('')||'<div class="card imports-tasks-empty">此筛选下没有导入任务。</div>';
     this.$('#import-history-display').textContent='当前显示「'+FILTERS[filter]+'」 · '+result.total+' 项任务 · 本次读取的状态';
     this.$('#import-history-page').textContent=result.total?'第 '+(result.page*20+1)+'–'+(result.page*20+result.tasks.length)+' 项 / 共 '+result.total+' 项':'没有符合筛选的任务';
-    this.$('#import-history-status').textContent=reset?'任务列表已变化，已更新第一页；请从这里重新翻页。':'任务已读取。刷新可查看新任务；列表变化会明确回到第一页，读取失败保留上次结果。';
+    this.$('#import-history-status').textContent=reset?'任务列表已变化，已更新第一页；请从这里重新翻页。':'已更新';
    }catch(error){
     if(epoch!==this.epoch||!this.dialog.open)return;
     this.$('#import-history-status').textContent=this.safeError(error);this.$('#import-history-status').classList.add('imports-error');this.$('#import-history-retry').hidden=false;

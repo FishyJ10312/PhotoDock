@@ -51,7 +51,7 @@
   const status=cancelling?'正在取消':stopping?'正在暂停':task.status==='waiting'?(task.phase==='waiting_new'?'等待新作品':task.backend==='sony'?'等待相机重连':'等待存储卡重连'):(statusNames[task.status]||'状态待确认');
   const mainControl=needsAuth?'':'<button type="button" class="button secondary" data-import-action="'+(paused?'resume':'pause')+'" data-import-task="'+escape(task.id)+'"'+(resumeBlocked?' data-import-resume-blocked="true" disabled':'')+'>'+(paused?'继续导入':'暂停')+'</button>';
   const controls=active?mainControl+'<button type="button" class="text-btn" data-import-action="cancel" data-import-task="'+escape(task.id)+'">取消任务</button>':'';
-  const detailsButton='<button type="button" class="text-btn" data-import-details="'+escape(task.id)+'" aria-haspopup="dialog" disabled>查看文件 →</button>';
+  const detailsButton='<button type="button" class="text-btn" data-import-details="'+escape(task.id)+'" aria-haspopup="dialog" disabled>查看文件</button>';
   const attention=task.error_count===undefined?failed:nonnegative(task.error_count);
   const details=[];
   if(task.scope==='all')details.push('全部日期');else if(task.day)details.push('拍摄日期 '+task.day+'（已固定）');
@@ -70,7 +70,7 @@
    const percent=measured&&preparation.total>0?Math.floor(preparation.checked/preparation.total*100):null;
    const detail=measured?'已核对 '+preparation.checked.toLocaleString('zh-CN')+' / '+preparation.total.toLocaleString('zh-CN')+' 项'+(percent!==null?' · '+percent+'%':''):'';
    const label=labels[stage]||'正在准备导入清单';
-   current='<div class="imports-current-phase" data-import-phase="preparing"'+(stage?' data-import-preparation-stage="'+stage+'"':'')+'><b>'+label+'</b>'+(detail?'<span>'+detail+'</span>':'')+'<progress class="imports-preparation-progress imports-file-progress" max="100"'+(percent!==null?' value="'+percent+'"':'')+' aria-label="'+(stage==='scope'?'选片范围核对进度':'导入清单核对进度')+'">'+(percent!==null?percent+'%':'正在核对清单')+'</progress><small>这是清单核对进度，不代表照片或视频已完成导入。完整核对并归档后，才更新已归档或已存在数量。</small></div>';
+   current='<div class="imports-current-phase" data-import-phase="preparing"'+(stage?' data-import-preparation-stage="'+stage+'"':'')+'><b>'+label+'</b>'+(detail?'<span>'+detail+'</span>':'')+'<progress class="imports-preparation-progress imports-file-progress" max="100"'+(percent!==null?' value="'+percent+'"':'')+' aria-label="'+(stage==='scope'?'选片范围核对进度':'导入清单核对进度')+'">'+(percent!==null?percent+'%':'正在核对清单')+'</progress><small>清单核对进度。归档完成后更新数量。</small></div>';
   }else if(active&&!paused&&phaseLabels[phase]){
    const file=task.current_file&&typeof task.current_file==='object'?task.current_file:{};
    const named=['copying','receiving','checking_existing','verifying','archiving'].includes(phase)&&typeof file.name==='string'&&file.name;
@@ -158,15 +158,15 @@
    this.$('#imports-watch').checked=false;
    this.$('#imports-scan-tag').textContent='尚未扫描';
    this.$('#imports-summary').innerHTML='<div><b>—</b><span>已选照片 · RAW</span></div><div><b>—</b><span>已选视频</span></div><div><b>—</b><span>已选文件大小</span></div>';
-   this.$('#imports-preview').innerHTML='<tr><td colspan="4" class="imports-preview-empty">扫描只读取来源文件，不会开始复制。</td></tr>';
-   this.$('#imports-selection-count').textContent='扫描后可排除不想导入的作品。';this.$('#imports-page-label').textContent='尚未扫描';this.$('#imports-page-retry').hidden=true;
+   this.$('#imports-preview').innerHTML='<tr><td colspan="4" class="imports-preview-empty">尚未扫描</td></tr>';
+   this.$('#imports-selection-count').textContent='扫描后可取消勾选不需要的文件。';this.$('#imports-page-label').textContent='尚未扫描';this.$('#imports-page-retry').hidden=true;
    this.$('#imports-preview-caption').textContent='';this.$('#imports-warnings').replaceChildren();
   }
   changed(){
    this.invalidate();const scope=this.scope();
    this.$('#imports-date-field').hidden=scope!=='date';
-   this.$('#imports-date-note').textContent=scope==='all'?'日期不明的文件也会导入，并按接收日期归档；这不是拍摄日期。':'按可读取的拍摄日期筛选。日期不明的文件会单独提示，不算作今天拍摄。';
-   this.feedback('选择来源后，先检查文件数量与拍摄日期。');this.renderSelectionNote();this.updateControls();
+   this.$('#imports-date-note').textContent=scope==='all'?'日期不明的文件也会导入，并按接收日期归档；这不是拍摄日期。':'按拍摄日期筛选，没有日期的文件单独列出。';
+   this.feedback('选择来源后扫描。');this.renderSelectionNote();this.updateControls();
   }
   setBackend(backend){
    if(!['card','sony'].includes(backend))return;
@@ -210,7 +210,7 @@
    this.$('#imports-scan-activity-title').textContent=cancelling?.error?'停止检查尚未确认':exiting?'正在停止检查':scan?.status==='ready'?'检查即将结束':request&&!scan?'正在开始检查':'正在检查作品';
    const source=scan?.source||request?.source||'',backend=scan?.backend||request?.backend;
    this.$('#imports-scan-activity-source').textContent=backend==='sony'?'索尼相机':source;
-   const note=cancelling?.error?cancelling.error+' 可再次点击「停止检查」。':exiting?'正在结束本次检查；结束前不能重新检查或开始导入。':scan&&scan.scan_id!==this.scanId?'上一次检查仍在后台进行，可停止后按新条件重新检查。':'检查仅读取文件信息，不会开始导入。';
+   const note=cancelling?.error?cancelling.error+' 可再次点击「停止检查」。':exiting?'正在结束本次检查；结束前不能重新检查或开始导入。':scan&&scan.scan_id!==this.scanId?'上一次检查仍在后台进行，可停止后按新条件重新检查。':'只读取文件信息。';
    this.$('#imports-scan-activity-note').textContent=note;this.$('#imports-scan-activity-note').classList.toggle('imports-error',!!cancelling?.error);
    const id=cancelling?.scan_id||scan?.scan_id;if(id)this.stopTargetId=id;
    this.$('#imports-scan-stop').disabled=!id||this.starting||!!cancelling?.pending||(!cancelling?.error&&(!!cancelling||scan?.can_cancel===false||scan?.status==='cancelling'||scan?.status==='cancelled'));
@@ -221,7 +221,7 @@
    const sonyAvailable=available(this.state?.available?.sony),cardAvailable=this.state?.available?.card===undefined||available(this.state?.available?.card);
    this.$('#imports-scan').disabled=this.busy||this.starting||scanning||!this.source()||(this.backend==='sony'?!sonyAvailable:!cardAvailable);
    this.$('#imports-start').disabled=this.busy||this.starting||scanning||this.pageLoading||!this.scanResult||this.scanResult.status!=='ready'||!(this.selection?.count>0);
-   this.$('#imports-start').textContent=this.selection?'导入 '+this.selection.count+' 个文件 →':'开始导入 →';
+   this.$('#imports-start').textContent=this.selection?'导入 '+this.selection.count+' 个文件 →':'开始导入';
    this.$('#imports-watch').disabled=this.busy||scanning||!this.scanResult||this.scanResult.status!=='ready';
    this.$('#imports-protected').disabled=!sonyAvailable;this.$('#imports-rating').disabled=!sonyAvailable;
    this.$('#imports-discover-sony').disabled=this.busy||scanning||!sonyAvailable;
@@ -325,7 +325,7 @@
    return '<small class="imports-space'+(short?' imports-space-short':'')+'">'+(short?'空间不足 · ':'')+'原片位置剩余 '+bytes(free)+'</small>';
   }
   renderSelectionNote(){
-   this.$('#imports-watch-note').textContent=this.selection?.fixed?'已手选：断开重连后仅补齐选中的这批，不追加新拍文件。修改日期或类型需重新扫描；不能唤醒已关闭无线的相机。':'全选符合条件：断开重连后补齐本次日期与筛选范围内的新作品。本次拍摄日期保持不变；不能唤醒已关闭无线的相机。';
+   this.$('#imports-watch-note').textContent=this.selection?.fixed?'重连后只继续导入选中的文件。':'重连后继续导入符合条件的新文件。';
   }
   renderPage(){
    if(!this.selection)return;
@@ -341,7 +341,7 @@
    }
    const total=this.selection.total;
    this.$('#imports-page-label').textContent=total?'第 '+(this.page*this.pageSize+1)+'–'+Math.min(total,(this.page+1)*this.pageSize)+' 个 / 共 '+total+' 个':'没有符合条件的作品';
-   this.$('#imports-preview-caption').textContent=total?'每页最多 100 个。默认包含所有符合条件的文件；取消单项后，选择会跨页保留。':'';
+   this.$('#imports-preview-caption').textContent=total?'每页 100 个，勾选跨页保留。':'';
    this.$('#imports-page-retry').hidden=true;this.renderSelectionStats();
   }
   selectAll(){if(this.busy||this.starting||this.pageLoading||!this.selection)return;this.selection.selectAll();this.renderPage();}

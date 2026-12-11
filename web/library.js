@@ -59,7 +59,7 @@
     if(result.reset){index=0;cursors=[null];}
     this.rows=result.assets;this.display={filters,index,cursors:[...cursors],upper:result.upper,next:result.next_cursor,total:result.total,library_total:result.library_total,notesRevision:result.notes_revision};
     this.latestTotal=result.library_total;
-    this.$('#library-status').textContent=result.reset?'评级已改变，已回到筛选结果第一页，避免翻页遗漏。':result.total?('按入库先后倒序（最新入库在前），每页 60 个；不按拍摄日期或文件夹分页。'):'没有符合条件的文件，试试清除筛选。';
+    this.$('#library-status').textContent=result.reset?'评级已改变，已回到筛选结果第一页，避免翻页遗漏。':result.total?('最新入库在前，每页 60 个。'):'没有符合条件的文件，试试清除筛选。';
    }catch(error){
     if(epoch!==this.epoch)return;
     this.$('#library-status').textContent=(this.display?'未能更新，仍显示上次结果。':'未能读取照片库。')+' '+(error?.message||'请重试');

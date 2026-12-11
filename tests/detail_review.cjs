@@ -19,7 +19,7 @@ for(const [w,h,aw,ah] of [[4000,3000,800,430],[3000,4000,330,180],[1400,933,1399
  intervals('x',aw,w);intervals('y',ah,h);
 }
 assert.throws(()=>inspectionGrid(4000,3000,0,180),/尺寸/);
-assert.match(reviewMessage({fusion:'clean',fusion_report:{fallback_pixels:0,rejected_fraction:0}}),/不是去人成功率/,'Zero fallback is not proof of a clean scene');
+assert.match(reviewMessage({fusion:'clean',fusion_report:{fallback_pixels:0,rejected_fraction:0}}),/比例低也可能有残影/,'Zero fallback is not proof of a clean scene');
 assert.match(reviewMessage({fusion:'clean',shadow_cleanup:true}),/多数帧/);
 assert.equal(reviewMessage({fusion:'smooth'}),'','Do not label desired water trails as failure');
 
