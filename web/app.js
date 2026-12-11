@@ -270,7 +270,7 @@ const $ = (s) => document.querySelector(s);
 let token = $('meta[name="photodock-token"]').content;
 let sessionRenewal=null;
 // faceFocus: person being looked at in the face board, outlined on the main photo.
-let faceFocus = null; const faceBoardOpen = new Set();
+let faceFocus = null; const faceBoardOpen = new Set(), faceGroupsShown = new Set();
 let state = null, pageVersion = (typeof document!=='undefined'&&document.querySelector?.('meta[name="photodock-version"]')?.content)||null, libraryBrowser = null, recentAssets = [], view = 'inbox', selected = [], roi = null, canvasImage = null, dragStart = null, dragPointerId = null, canvasLoadEpoch = 0, canvasMainId = null, canvasLoadingId = null, canvasLoadError = false, serviceOnline = false, composeSubmitting = false, composeSyncPending = false, lastPreviewRequest = null, selectedNames = new Map(), brushEditor = null, brushWasEnabled = false, reviewViewer = null, draftManager = null, reviewFromLibrary = false, reviewRatingsChanged = false, batchRatings = null, autoXmp = null;
 const LABEL_NAMES={red:'红',yellow:'黄',green:'绿',blue:'蓝',purple:'紫'};
 let lastAssets = '', lastJobs = '', credentials = null, toastTimer;
@@ -675,7 +675,7 @@ function updateComposeControls(){
  const detailActive=detailRegionActive(),purpose=$('input[name="mode"]:checked').value==='portrait'?'合照替换':detailActive?'静态细节':$('#clean-region-check').checked&&shadowAvailable?'局部清除':$('#protect-check').checked?'保护主体':'照片';
  $('#roi-canvas').setAttribute('aria-label',purpose+'选区：可拖动框选，或用方向键移动中央选区');
  const caption=$('#roi-caption');if(caption)caption.textContent=brushActive?'当前使用画笔选区。已保存的矩形选区可在退出画笔模式后继续使用。':detailActive?'框选车轮、建筑等静止物体，不超过画面的四分之一。':'拖动框选区域，或用方向键移动选区。';
- const problem=composeProblem(),message=problem||'已准备好。建议先看预览，再导出成片。';
+ const problem=composeProblem(),message=problem||'';
  $('#preview-btn').disabled=$('#compose-btn').disabled=!!problem;
  const feedback=$('#compose-feedback');
  if(feedback.textContent!==message)feedback.textContent=message;
@@ -691,7 +691,7 @@ function drawFaceOverlay(x,c){
  if($('input[name="mode"]:checked')?.value!=='portrait'||!groupRescue?.matches(selected))return;
  const colours={replace:'#ff6655',no_open_source:'#ff6655',uncertain:'#ffcc33',ok:'#88dd77',unknown:'#bbbbbb'};
  x.lineWidth=Math.max(2,c.width/400);x.font=Math.round(Math.max(14,c.width/50))+'px sans-serif';
- for(const p of groupRescue.people){const [bx,by,bw,bh]=p.box;x.strokeStyle=x.fillStyle=colours[p.status]||'#bbbbbb';x.strokeRect(bx*c.width,by*c.height,bw*c.width,bh*c.height);x.fillText(String(p.person+1),bx*c.width,Math.max(14,by*c.height-4));}
+ for(const p of groupRescue.people){if(p.status==='ok'&&p.person!==faceFocus)continue;const [bx,by,bw,bh]=p.box;x.strokeStyle=x.fillStyle=colours[p.status]||'#bbbbbb';x.strokeRect(bx*c.width,by*c.height,bw*c.width,bh*c.height);x.fillText(String(p.person+1),bx*c.width,Math.max(14,by*c.height-4));}
  const focused=groupRescue.people.find(p=>p.person===faceFocus);
  if(focused){const [bx,by,bw,bh]=focused.box,pad=Math.max(bw,bh)*.6;x.lineWidth=Math.max(3,c.width/250);x.strokeStyle='#ffffff';x.strokeRect((bx-pad)*c.width,(by-pad)*c.height,(bw+2*pad)*c.width,(bh+2*pad)*c.height);}
  x.setLineDash([6,4]);x.strokeStyle='#ffffff';
@@ -702,8 +702,9 @@ function updateFaceRescueControls(){
  if(!globalThis.PhotoDockGroupRescue?.plan)return;
  const field=$('#face-rescue-field');if(!field)return;
  const portrait=$('input[name="mode"]:checked')?.value==='portrait';field.classList.toggle('hidden',!portrait);
+ $('#studio-view')?.classList.toggle('rescue-mode',portrait);
  const detect=$('#face-detect-btn');
- if(detect&&!detect.dataset?.busy){detect.hidden=!state?.face_analysis;detect.disabled=composeSubmitting||!serviceOnline||selected.length<2||selected.length>10;}
+ if(detect&&!detect.dataset?.busy){detect.hidden=!state?.face_analysis;detect.textContent=globalThis.PhotoDockGroupRescue.plan.analysed&&globalThis.PhotoDockGroupRescue.plan.matches(selected)?'重新检测':'检测闭眼并推荐替换';detect.disabled=composeSubmitting||!serviceOnline||selected.length<2||selected.length>10;}
  const source=$('#face-add-source');
  // Rebuild only when the frame count changes, so an open menu keeps its focus.
  if(source?.options&&source.options.length!==Math.max(0,selected.length-1)){const keep=source.value;source.innerHTML=selected.slice(1).map((id,i)=>`<option value="${i+1}">来源：第 ${i+2} 张</option>`).join('');if([...source.options].some(o=>o.value===keep))source.value=keep;}
@@ -726,14 +727,16 @@ function renderFaceRescue(){
  const active=groupRescue?.matches(selected),portrait=$('input[name="mode"]:checked')?.value==='portrait';
  const manual=active?groupRescue.manual.map((m,i)=>`<li class="face-row"><span>手动区域 ${i+1} · 第 ${m.source+1} 张</span><button type="button" class="text-btn" data-face-remove="${i}">移除</button></li>`):[];
  const summary=active?groupRescue.summary():'';
- list.innerHTML=(summary?`<p class="field-note">${esc(summary)}</p>`:'')+(manual.length?`<ul class="face-list">${manual.join('')}</ul>`:'');
+ const ps=active?groupRescue.people:[],closed=ps.filter(p=>p.main_eyes_closed).length,unsure=ps.filter(p=>p.status==='uncertain').length,picked=groupRescue.choices?.size||0;
+ const headline=active&&groupRescue.analysed&&ps.length?`<div class="rescue-summary"><b>${closed}</b><span>人闭眼</span><small>已选 ${picked} 处替换${unsure?' · '+unsure+' 人待确认':''} · 共 ${ps.length} 人</small></div>`:(summary?`<p class="field-note">${esc(summary)}</p>`:'');
+ list.innerHTML=headline+(manual.length?`<ul class="face-list">${manual.join('')}</ul>`:'');
  for(const b of list.querySelectorAll('[data-face-remove]'))b.onclick=()=>{groupRescue.removeManual(Number(b.dataset.faceRemove));renderFaceRescue();drawCanvas();};
  if(!board)return;
  const people=active&&portrait?groupRescue.people:[];
  board.hidden=!people.length;if(!people.length){board.innerHTML='';return;}
  const groups=[
   {key:'closed',title:'闭眼',test:p=>p.status==='replace'||p.status==='no_open_source',open:true},
-  {key:'unsure',title:'可能眯眼',test:p=>p.status==='uncertain'||p.status==='unknown',open:true},
+  {key:'unsure',title:'待确认',test:p=>p.status==='uncertain'||p.status==='unknown',open:false},
   {key:'open',title:'睁眼',test:p=>p.status==='ok',open:false}];
  const thumb=(p,frame)=>faceThumbUrl(groupRescue.people,p.thumbs?.[String(frame)]);
  const img=(src,alt)=>src?`<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`:`<span class="face-missing">无图</span>`;
@@ -748,8 +751,8 @@ function renderFaceRescue(){
  board.innerHTML=groups.map(g=>{const ps=people.filter(g.test);if(!ps.length)return '';
   const body=`<div class="face-cards${g.key==='open'?' compact':''}">${ps.map(card).join('')}</div>`;
   return g.open?`<section class="face-group face-group-${g.key}"><h4>${g.title} <span>${ps.length}</span></h4>${body}</section>`:
-   `<details class="face-group face-group-${g.key}"${board.dataset.openShown?' open':''}><summary>${g.title} <span>${ps.length}</span></summary>${body}</details>`;}).join('');
- const shown=board.querySelector('details');if(shown)shown.ontoggle=()=>{if(shown.open)board.dataset.openShown='1';else delete board.dataset.openShown;};
+   `<details class="face-group face-group-${g.key}" data-group="${g.key}"${faceGroupsShown.has(g.key)?' open':''}><summary>${g.title} <span>${ps.length}</span></summary>${body}</details>`;}).join('');
+ for(const d of board.querySelectorAll('details[data-group]'))d.ontoggle=()=>{if(d.open)faceGroupsShown.add(d.dataset.group);else faceGroupsShown.delete(d.dataset.group);};
  for(const b of board.querySelectorAll('[data-frame]'))b.onclick=()=>{groupRescue.choose(Number(b.dataset.face),Number(b.dataset.frame));faceFocus=Number(b.dataset.face);renderFaceRescue();drawCanvas();updateComposeControls();};
  for(const b of board.querySelectorAll('[data-face-expand]'))b.onclick=()=>{const n=Number(b.dataset.faceExpand);faceBoardOpen.add(n);faceFocus=n;renderFaceRescue();drawCanvas();};
  for(const b of board.querySelectorAll('[data-face-focus]'))b.onclick=()=>{const n=Number(b.dataset.faceFocus);faceFocus=faceFocus===n?null:n;renderFaceRescue();drawCanvas();};
@@ -786,7 +789,7 @@ if($('#face-detect-btn'))$('#face-detect-btn').onclick=async()=>{
  button.dataset.busy='1';button.disabled=true;button.textContent='正在检测…';
  try{const result=await api('/api/faces',{ids});if(ids.length===selected.length&&ids.every((id,i)=>id===selected[i])){groupRescue.setAnalysis(ids,result);toast(groupRescue.summary()||'检测完成');}}
  catch(e){toast(e.message,true);}
- finally{delete button.dataset.busy;button.textContent='检测闭眼并推荐替换';renderFaceRescue();updateComposeControls();drawCanvas();}
+ finally{delete button.dataset.busy;renderFaceRescue();updateComposeControls();drawCanvas();}
 };
 if($('#face-add-roi'))$('#face-add-roi').onclick=()=>{const groupRescue=globalThis.PhotoDockGroupRescue?.plan;if(!groupRescue)return;const source=Number($('#face-add-source').value),warning=groupRescue.sourceWarning(roi,source),problem=groupRescue.addManual(selected,roi,source);if(problem){toast(problem,true);return;}if(warning)toast(warning,true);roi=null;renderFaceRescue();updateComposeControls();drawCanvas();};
 $('#fusion-mode').onchange=updateComposeControls;

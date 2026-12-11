@@ -77,11 +77,11 @@
 
 /* Group rescue: faces under the main photo, closed eyes first. */
 .face-board{margin-top:14px;display:grid;gap:14px}
-.face-group h4,.face-group summary{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--ink);cursor:default}
+.face-group h4,.face-group summary{margin:0 0 10px;font-size:15px;font-weight:650;color:var(--ink);cursor:default}
 .face-group summary{cursor:pointer}
 .face-group h4 span,.face-group summary span{color:var(--muted);font-weight:400;margin-left:4px}
 .face-group-closed h4{color:#ff8877}
-.face-group-unsure h4{color:#ffcc55}
+.face-group-unsure h4,.face-group-unsure summary{color:#ffcc55}
 .face-cards{display:grid;gap:10px}
 .face-cards.compact{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
 .face-card{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:12px;min-width:0}
@@ -96,3 +96,16 @@
 .face-pick.chosen{border-color:var(--accent,#f0a040);color:var(--ink)}
 .face-pick.dim img{opacity:.55}
 .face-pick:focus-visible{outline:2px solid var(--accent,#f0a040);outline-offset:2px}
+
+/* Group rescue mode: only what a group-photo fix needs. */
+#studio-view.rescue-mode .brush-entry,#studio-view.rescue-mode .design-canvas-notes,#studio-view.rescue-mode #match-exposure-field,
+#studio-view.rescue-mode label.check:has(#protect-check),#studio-view.rescue-mode label.check:has(#align-check),
+#studio-view.rescue-mode .studio-note,#studio-view.rescue-mode #preview-feedback{display:none!important}
+#studio-view.rescue-mode #face-detect-btn{margin-top:4px}
+.rescue-summary{display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:6px;margin:12px 0 4px}
+.rescue-summary b{font-size:30px;line-height:1;color:#ff8877;font-weight:650}
+.rescue-summary span{font-size:15px;color:var(--ink)}
+.rescue-summary small{grid-column:1/-1;margin-top:6px;font-size:12px;color:var(--muted)}
+.face-add-box{margin-top:10px;font-size:12px;color:var(--muted)}
+.face-add-box summary{cursor:pointer}
+#compose-feedback:empty{display:none}
